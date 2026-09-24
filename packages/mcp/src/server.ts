@@ -799,9 +799,11 @@ export function createServer(): McpServer {
     annotations: WRITES_FILES,
     description:
       'Export a GLB as binary STL for 3D printing — scaled to millimeters, rotated z-up (both reported as AXIS_CONVERTED / SCALE_CONVERTED). ' +
-      'Reports watertightness measured on the merged geometry actually written, so a seam between separately-meshed parts ' +
+      'Reports watertightness measured on the merged geometry actually written — every edge shared by exactly two triangles — so a seam between separately-meshed parts ' +
       '(e.g. a layered/pillowed forge extrusion) counts even though no single mesh is non-manifold on its own. ' +
       'Single-layer extrusions and simplified AI meshes are usually watertight; layered or pillowed ones sometimes are not — check the returned field. ' +
+      'The check is edge-based, not a full solid-validity check: it cannot see a self-intersecting shell, and a beveled extrude can self-intersect at a deeply concave ' +
+      'silhouette corner and still report watertight:true — confirm a beveled STL slices cleanly before printing. ' +
       'Returns a thumbnail of the exported geometry. dry_run=true writes nothing.',
     inputSchema: {
       path: z.string().describe('Absolute path to the .glb'),
