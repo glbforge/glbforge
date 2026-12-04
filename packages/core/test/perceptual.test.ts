@@ -87,6 +87,215 @@ describe('perceptual verification', () => {
     expect(passing.findings.find((f) => f.ruleId === PERCEPTUAL_RULE)!.severity).toBe('info');
     expect(passing.passed).toBe(true);
   });
+
+  it('never claims "no visible loss" for a passing verdict that never decoded textures', async () => {
+    // ktx2 output can't be decoded by sharp, so optimize() passes
+    // textureDecoder: undefined for BOTH renders and PerceptualResult comes
+    // back with textured: false — see optimize.ts's decoder ternary. The
+    // message must say textures went unmeasured rather than claim a blanket
+    // "no visible loss": a KTX2 encode that introduced real banding would
+    // score identically to one that changed nothing at all.
+    const doc = await ring();
+    const profile = getProfile('mobile-hero');
+    const base = { ssimMean: 0.995, ssimMin: 0.99, worstView: 'verify_135', views: [], size: 256, threshold: 0.95, passed: true };
+
+    const untextured = applyPerceptualVerdict(analyze(doc, { profile }), { ...base, textured: false });
+    const untexturedMsg = untextured.findings.find((f) => f.ruleId === PERCEPTUAL_RULE)!.message;
+    expect(untexturedMsg).not.toContain('no visible loss');
+    expect(untexturedMsg.toLowerCase()).toContain('not decoded');
+
+    const textured = applyPerceptualVerdict(analyze(doc, { profile }), { ...base, textured: true });
+    const texturedMsg = textured.findings.find((f) => f.ruleId === PERCEPTUAL_RULE)!.message;
+    expect(texturedMsg).toContain('no visible loss');
+  });
+});
+
+/**
+ * `optimize({ textureFormat: 'ktx2' })` disables texture decoding entirely
+ * for its own SSIM gate (sharp can't decode KTX2, and comparing a textured
+ * reference against an untextured candidate would score a real texture
+ * change as silhouette-only shading noise) — so a passing verdict there
+ * means "geometry and shading held", never "the texture survived". This
+ * pins how surprising that is: it fires on the requested format alone,
+ * before ktx2Compress ever touches a pixel, and an outside SSIM
+ * implementation run directly on the same texture bitmaps sees exactly the
+ * large, real difference GLBForge's own gate was blind to.
+ */
+describe('KTX2 disables texture verification, not just KTX2-specific loss', () => {
+  it("optimize()'s decoder-skip triggers on the requested format alone, even when textures are left untouched", async () => {
+    const doc = await ring();
+    const profile = getProfile('mobile-hero');
+    // textures: false means the texture is never even looked at — still the
+    // original, perfectly sharp-decodable PNG the whole run through. Nothing
+    // about it is actually undecodable here.
+    const summary = await optimize(doc, {
+      profile, textureFormat: 'ktx2', textures: false, compress: false, targetTriangles: 4000,
+    });
+    expect(summary.perceptual).not.toBeNull();
+    expect(summary.perceptual!.textured).toBe(false);
+  }, 60_000);
+
+  it('an independent SSIM oracle sees the texture-only difference this blind spot cannot', async () => {
+    const sharp = (await import('sharp')).default;
+    const { ssim } = await import('ssim.js');
+    const size = 64;
+
+    // Same opaque-disc silhouette, wildly different colour content: a coarse
+    // stripe pattern vs. pseudo-random noise, so the two textures are as
+    // perceptually different as a real KTX2 ETC1S/UASTC artifact could make
+    // one, without needing basisu/toktx (not installed in this sandbox).
+    const build = (paint: (x: number, y: number) => [number, number, number]) => {
+      const rgba = Buffer.alloc(size * size * 4);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const i = (y * size + x) * 4;
+        const [r, g, b] = paint(x, y);
+        rgba[i] = r; rgba[i + 1] = g; rgba[i + 2] = b;
+        rgba[i + 3] = Math.hypot(x - size / 2, y - size / 2) < size * 0.4 ? 255 : 0;
+      }
+      return rgba;
+    };
+    const stripesRgba = build((x) => (Math.floor(x / 4) % 2 === 0 ? [230, 230, 230] : [20, 20, 20]));
+    const noiseRgba = build((x, y) => {
+      const n = (x * 97 + y * 57) % 256;
+      return [n, (n * 3) % 256, (n * 7) % 256];
+    });
+    const stripesPng = new Uint8Array(await sharp(stripesRgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+    const noisePng = new Uint8Array(await sharp(noiseRgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+
+    const a = (await extrudeImage(stripesPng, { texture: true })).doc;
+    const b = (await extrudeImage(noisePng, { texture: true })).doc;
+
+    // Mirrors optimize.ts's own ktx2 branch exactly: no textureDecoder on
+    // either side, both renders fall back to the flat base-color factor.
+    const blind = await perceptualDiff(a, b, { size: 128 });
+    expect(blind.textured).toBe(false);
+    expect(blind.ssimMin).toBe(1); // "no visible loss" — the texture was never compared
+
+    // Independent oracle, applied directly to the texture pixels the gate
+    // above never looked at.
+    const decodeRgba = async (png: Uint8Array) => {
+      const { data, info } = await sharp(Buffer.from(png)).ensureAlpha().raw()
+        .toBuffer({ resolveWithObject: true });
+      return { data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength), width: info.width, height: info.height };
+    };
+    const { mssim } = ssim(await decodeRgba(stripesPng), await decodeRgba(noisePng));
+    expect(mssim).toBeLessThan(0.3); // real, large perceptual loss the ktx2 gate reports as SSIM 1.0
+  }, 60_000);
+});
+
+/**
+ * `harness/render.ts` shades one term: Lambertian diffuse from
+ * `baseColorFactor * baseColorTexture`. It never decodes a metallicRoughness
+ * or emissive texture and has no specular or emissive term at all — so
+ * `optimize()`'s own lossy re-encode of those two slots (the same
+ * `quality: 82` WebP pass that touches base color, `optimize.ts`'s
+ * `slots: /^(?!normalTexture)/`) is invisible to the SSIM gate no matter how
+ * badly it damages them. This is a distinct gap from the normal-map one: that
+ * texture *is* sampled, just re-encoded at a quality this harness can't
+ * verify; these two are never sampled at all, in any format.
+ */
+async function solidPng(r: number, g: number, b: number): Promise<Uint8Array> {
+  const sharp = (await import('sharp')).default;
+  const size = 64;
+  const rgba = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    rgba[i * 4] = r; rgba[i * 4 + 1] = g; rgba[i * 4 + 2] = b; rgba[i * 4 + 3] = 255;
+  }
+  return new Uint8Array(await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+}
+
+async function noisePng(seed: number): Promise<Uint8Array> {
+  const sharp = (await import('sharp')).default;
+  const size = 64;
+  const rgba = Buffer.alloc(size * size * 4);
+  let s = seed;
+  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let i = 0; i < size * size; i++) {
+    rgba[i * 4] = Math.floor(rnd() * 255);
+    rgba[i * 4 + 1] = Math.floor(rnd() * 255);
+    rgba[i * 4 + 2] = Math.floor(rnd() * 255);
+    rgba[i * 4 + 3] = 255;
+  }
+  return new Uint8Array(await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+}
+
+/** One UV sphere, shaded enough (unlike a flat quad) to show a texture pattern. */
+function sphereDoc(configureMaterial: (mat: import('@gltf-transform/core').Material, doc: Document) => void): Document {
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const lat = 16, lon = 16;
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], indices: number[] = [];
+  for (let y = 0; y <= lat; y++) {
+    const theta = (y / lat) * Math.PI;
+    for (let x = 0; x <= lon; x++) {
+      const phi = (x / lon) * Math.PI * 2;
+      const nx = Math.sin(theta) * Math.cos(phi), ny = Math.cos(theta), nz = Math.sin(theta) * Math.sin(phi);
+      positions.push(nx, ny, nz); normals.push(nx, ny, nz); uvs.push(x / lon, y / lat);
+    }
+  }
+  for (let y = 0; y < lat; y++) for (let x = 0; x < lon; x++) {
+    const a = y * (lon + 1) + x, b = a + lon + 1;
+    indices.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const pos = doc.createAccessor().setType('VEC3').setArray(new Float32Array(positions)).setBuffer(buffer);
+  const nrm = doc.createAccessor().setType('VEC3').setArray(new Float32Array(normals)).setBuffer(buffer);
+  const uv = doc.createAccessor().setType('VEC2').setArray(new Float32Array(uvs)).setBuffer(buffer);
+  const idx = doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(indices)).setBuffer(buffer);
+  const material = doc.createMaterial('mat').setBaseColorFactor([0.8, 0.8, 0.8, 1]);
+  configureMaterial(material, doc);
+  const prim = doc.createPrimitive()
+    .setAttribute('POSITION', pos).setAttribute('NORMAL', nrm).setAttribute('TEXCOORD_0', uv)
+    .setIndices(idx).setMaterial(material);
+  doc.createScene().addChild(doc.createNode('n').setMesh(doc.createMesh('m').addPrimitive(prim)));
+  return doc;
+}
+
+describe('the SSIM gate has no shading term for metallicRoughness or emissive', () => {
+  it('scores a mirror-smooth metallicRoughness map and full RGB noise as pixel-identical', async () => {
+    const mrMaterial = (mat: import('@gltf-transform/core').Material, doc: Document) => {
+      const tex = doc.createTexture('mr').setMimeType('image/png');
+      mat.setMetallicRoughnessTexture(tex).setMetallicFactor(1).setRoughnessFactor(1);
+    };
+    const clean = sphereDoc(mrMaterial);
+    const damaged = sphereDoc(mrMaterial);
+    (clean.getRoot().listTextures()[0]).setImage(await solidPng(0, 0, 0));
+    (damaged.getRoot().listTextures()[0]).setImage(await noisePng(1));
+
+    const score = await perceptualDiff(clean, damaged, { size: 128, textureDecoder: sharpTextureDecoder() });
+    // A real PBR shader would show a smooth matte sphere vs. a mottled,
+    // specular-flecked one; this harness has no metallic/roughness term to
+    // see it with, even with a texture decoder wired in.
+    expect(score.ssimMin).toBe(1);
+  });
+
+  it('scores no emissive glow and a solid full-brightness emissive glow as pixel-identical', async () => {
+    const dark = sphereDoc((mat, doc) => {
+      mat.setEmissiveTexture(doc.createTexture('em').setMimeType('image/png')).setEmissiveFactor([1, 1, 1]);
+    });
+    const glowing = sphereDoc((mat, doc) => {
+      mat.setEmissiveTexture(doc.createTexture('em').setMimeType('image/png')).setEmissiveFactor([1, 1, 1]);
+    });
+    (dark.getRoot().listTextures()[0]).setImage(await solidPng(0, 0, 0));
+    (glowing.getRoot().listTextures()[0]).setImage(await solidPng(255, 0, 0));
+
+    const score = await perceptualDiff(dark, glowing, { size: 128, textureDecoder: sharpTextureDecoder() });
+    expect(score.ssimMin).toBe(1);
+  });
+
+  it('a real optimize() run reports "passed" on an asset whose only difference is in these two slots', async () => {
+    const profile = getProfile('mobile-hero');
+    const withNoiseMr = sphereDoc((mat, doc) => {
+      const tex = doc.createTexture('mr').setMimeType('image/png');
+      mat.setMetallicRoughnessTexture(tex).setMetallicFactor(1).setRoughnessFactor(1);
+    });
+    (withNoiseMr.getRoot().listTextures()[0]).setImage(await noisePng(2));
+    const verdict = await optimize(withNoiseMr, { profile, targetTriangles: 10_000, compress: false });
+    // optimize() re-encodes the metallicRoughness texture at the same lossy
+    // WebP quality as every non-normal slot; the verdict has no way to see
+    // whether that landed cleanly or turned the map to mush.
+    expect(verdict.perceptual?.passed).toBe(true);
+    expect(verdict.perceptual?.ssimMin).toBe(1);
+  }, 60_000);
 });
 
 /**
@@ -167,6 +376,68 @@ describe('base color transfer curves', () => {
     expect(srgbToLinear(80 / 255)).toBeCloseTo(0.0802, 4); // the value prune() writes for (80,180,255)
     expect(srgbToLinear(180 / 255)).toBeCloseTo(0.4564, 4);
   });
+});
+
+describe('normal map sampling', () => {
+  async function solidPng(rgb: [number, number, number], size = 16): Promise<Uint8Array> {
+    const sharp = (await import('sharp')).default;
+    const rgba = Buffer.alloc(size * size * 4);
+    for (let i = 0; i < size * size; i++) { rgba[i * 4] = rgb[0]; rgba[i * 4 + 1] = rgb[1]; rgba[i * 4 + 2] = rgb[2]; rgba[i * 4 + 3] = 255; }
+    return new Uint8Array(await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+  }
+
+  async function noisePng(size = 16): Promise<Uint8Array> {
+    const sharp = (await import('sharp')).default;
+    const rgba = Buffer.alloc(size * size * 4);
+    for (let i = 0; i < size * size * 4; i += 4) {
+      rgba[i] = Math.floor(Math.random() * 256);
+      rgba[i + 1] = Math.floor(Math.random() * 256);
+      rgba[i + 2] = Math.floor(Math.random() * 256);
+      rgba[i + 3] = 255;
+    }
+    return new Uint8Array(await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer());
+  }
+
+  async function quad(normalMap: Uint8Array): Promise<Document> {
+    const doc = new Document();
+    doc.createBuffer();
+    const buffer = doc.getRoot().listBuffers()[0];
+    const base = doc.createTexture('base').setImage(await solidPng([180, 180, 180])).setMimeType('image/png');
+    const normal = doc.createTexture('normal').setImage(normalMap).setMimeType('image/png');
+    const material = doc.createMaterial('m').setBaseColorTexture(base).setNormalTexture(normal)
+      .setRoughnessFactor(0.5).setMetallicFactor(0);
+    const positions = new Float32Array([-0.4, -0.4, 0, 0.4, -0.4, 0, -0.4, 0.4, 0, 0.4, 0.4, 0]);
+    const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]);
+    const uvs = new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]);
+    const indices = new Uint16Array([0, 1, 2, 2, 1, 3]);
+    const prim = doc.createPrimitive()
+      .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(positions).setBuffer(buffer))
+      .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(normals).setBuffer(buffer))
+      .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(uvs).setBuffer(buffer))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(indices).setBuffer(buffer))
+      .setMaterial(material);
+    doc.createScene('scene').addChild(doc.createNode('quad').setMesh(doc.createMesh('quad').addPrimitive(prim)));
+    return doc;
+  }
+
+  /**
+   * `optimize()` re-encodes normal maps at quality 95 specifically because,
+   * per its own comment, lossy artifacts there "show up as shading noise" —
+   * language that only makes sense if the perceptual gate can see it. It
+   * can't: the rasterizer shades from the vertex NORMAL attribute only
+   * (`harness/render.ts` never calls `getNormalTexture`), so a flat normal
+   * map and pure RGB noise render byte-identical, and `perceptualDiff` scores
+   * them ssim 1 either way. A future renderer change that starts sampling
+   * `normalTexture` is exactly the kind of shading change CLAUDE.md calls a
+   * deliberate pass of its own (frozen `verifyRig`, LFS recalibration) — this
+   * test should fail the day that happens, which is the point of it.
+   */
+  it('is invisible to the perceptual gate: SSIM cannot tell a flat normal map from pure noise', async () => {
+    const flat = await quad(await solidPng([128, 128, 255]));
+    const noisy = await quad(await noisePng());
+    const r = await perceptualDiff(flat, noisy, { size: 128, textureDecoder: sharpTextureDecoder() });
+    expect(r.ssimMin).toBe(1);
+  }, 60_000);
 });
 
 describe('readFloat', () => {

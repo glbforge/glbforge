@@ -78,6 +78,13 @@ the same registration into another checkout.
   own: re-measure the calibration points on the LFS fixtures, republish the
   profiles (see the versioned-budgets rule) and record the before/after table
   in `docs/BUDGETS.md`. Done once so far, for the 0.9.0 colour-space fix.
+  The gate skips textures entirely whenever `textureFormat: 'ktx2'` is
+  requested — sharp can't decode KTX2, so both renders go factor-only for a
+  fair comparison (`optimize.ts`'s `decoder` ternary) — and it triggers on the
+  requested format alone, before `ktx2Compress` ever runs, so `textures: false`
+  does not save it. `PerceptualResult.textured` records which case ran; a
+  `false` verdict's message says textures weren't measured rather than
+  claiming "no visible loss" — keep that distinction if you touch the message.
 - **The renderer shades in linear light and writes sRGB** (`harness/render.ts`).
   glTF stores base color in two encodings — `baseColorFactor` is linear, a
   base-color texture is sRGB bytes — and base color is `factor * texture`, not
@@ -86,6 +93,25 @@ the same registration into another checkout.
   into the factor, so a correct optimization scored as visible loss. Transfer
   functions live in `core/src/color.ts`; normal/ORM maps are linear data and
   must never be decoded through them.
+- **The renderer never samples `normalTexture`.** Shading is Gouraud from the
+  vertex `NORMAL` attribute only (`computeSmoothNormals` when the mesh has
+  none) — a material's normal map affects nothing `harness/render.ts` draws.
+  So `optimize()`'s SSIM gate cannot see a normal map getting worse: a flat
+  normal map and pure RGB noise render byte-identical (`test/perceptual.test.ts`,
+  "normal map sampling"). `optimize.ts` compresses normal maps at quality 95
+  specifically because artifacts there would "show up as shading noise" —
+  true of a real PBR renderer, not of this one. Adding normal-map sampling is
+  a shading change, so it falls under the frozen-`verifyRig()` rule above:
+  a deliberate pass of its own, not a drive-by fix.
+- **The verification renderer only shades base color.** It has no
+  metallic/roughness/specular or emissive term, and never decodes the
+  metallicRoughness or emissive texture at all — only `baseColorTexture` is
+  ever passed to a decoder. `optimize()`'s own lossy texture pass compresses
+  every slot but `normalTexture` at the same quality, so damage to those two
+  slots is invisible to the SSIM gate regardless of format or how severe it
+  is (`core/test/perceptual.test.ts`, "the SSIM gate has no shading term for
+  metallicRoughness or emissive"). A real PBR shading term is a
+  `verifyRig()`-calibration change, not a drive-by fix.
 - **Isomorphic core.** `sharp` and `node:*` are imported lazily inside Node-only
   paths; the Studio stubs `sharp` out. Browser paths get decoders/encoders
   injected (`textureEncoder`, `textureDecoder`).
@@ -99,6 +125,9 @@ the same registration into another checkout.
   older as deprecated. Validate changes with `test/usd-oracle.py`: `pip install
   usd-core` in a venv and run core tests with `GLBFORGE_PXR_PYTHON=<venv>/bin/python`.
   `USD_WRITE_NEW_USDC_FILES_AS_VERSION=0.8.0` + `Sdf.Layer.Export` gives byte references.
+  Without that variable the three oracle specs skip, so `pnpm -r test` alone never
+  checks USD against Pixar's reader; `.github/workflows/usd-oracle.yml` runs them
+  in CI when a USD writer or its specs change, and fails if they skipped.
 - **The Studio is built twice, differently.** `packages/studio/dist` (served by
   `glbforge ui`, shipped in the npm package) comes from `pnpm build`; the
   committed `site/studio/` that glbforge.dev serves comes from `pnpm build:site`,

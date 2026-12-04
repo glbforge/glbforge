@@ -27,11 +27,11 @@
  *   minutes and MCP clients time out long calls.
  * - Deterministic: same file + same arguments = same JSON and same pixels.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { basename, join as joinPath } from 'node:path';
+import { basename, isAbsolute, join as joinPath, resolve as resolvePath } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { Document, Logger } from '@gltf-transform/core';
@@ -55,6 +55,7 @@ import {
   fromUsd,
   getProfile,
   isUsageEnabled,
+  MESHOPT_DECODER_HINT,
   optimize,
   perceptualDiff,
   buildLod,
@@ -81,7 +82,7 @@ import { registerAgentTools, registerEnvelopeTool } from './agent-tools.js';
 import { compact, section, visualFidelityOf, type ReportSection } from './compact.js';
 import { note, plural, reply as envelopeReply, severityTail } from './envelope.js';
 import { findingsToDiagnostics } from './findings.js';
-import { prepareOut } from './outputs.js';
+import { prepareOut, writeOutAtomic } from './outputs.js';
 import { renderComparison, renderPreview, type ImageBlock, type PreviewKind } from './preview.js';
 import type { ToolName } from './schemas.js';
 
@@ -194,9 +195,24 @@ async function mattePreviewReply(path: string, bytes: Buffer, tolerance?: number
   { image: { type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' }, errors });
 }
 
+// A relative `path` resolves against this server process's own cwd, which a
+// client may launch anywhere (MCP host configs rarely set `cwd`) — not the
+// directory an agent has in mind. On failure, say what was actually tried so
+// a wrong-cwd miss reads as one, not as a phantom missing file.
+async function readInputFile(path: string): Promise<Buffer> {
+  try {
+    return await readFile(path);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    const hint = isAbsolute(path)
+      ? ''
+      : ` (resolved to ${resolvePath(path)}; server cwd is ${process.cwd()} — pass an absolute path if that's not where you expected)`;
+    throw Object.assign(new Error(`Cannot read ${path}${hint}: ${detail}`), { code: 'FILE_NOT_FOUND' });
+  }
+}
+
 async function readDoc(path: string): Promise<{ doc: Document; bytes: Buffer }> {
-  let bytes: Buffer;
-  try { bytes = await readFile(path); } catch (err) { throw Object.assign(new Error(`Cannot read ${path}: ${err instanceof Error ? err.message : String(err)}`), { code: 'FILE_NOT_FOUND' }); }
+  const bytes = await readInputFile(path);
   const io = await createNodeIO();
   let doc: Document;
   try { doc = await io.readBinary(new Uint8Array(bytes)); } catch (err) { throw Object.assign(new Error(`${basename(path)} could not be parsed as GLB: ${err instanceof Error ? err.message : String(err)}`), { code: 'FILE_UNREADABLE' }); }
@@ -226,7 +242,7 @@ async function writeLods(
     const lod = await buildLod(lodDoc, lods![i], { profile: prof, compress });
     const lodPath = outPath.replace(/\.glb$/i, `.lod${i + 1}.glb`);
     const lodBytes = await io.writeBinary(lodDoc);
-    if (!dryRun) await writeFile(lodPath, lodBytes);
+    if (!dryRun) await writeOutAtomic(lodPath, lodBytes);
     if (lod.triangles > lods![i] * 1.15) note(diag('LOD_TARGET_MISSED', '/Asset', `LOD ${i + 1} reached ${lod.triangles.toLocaleString('en-US')} triangles against a target of ${lods![i].toLocaleString('en-US')} (${lod.method}).`, { data: { lod: i + 1, target: lods![i], triangles: lod.triangles } }));
     files.push({ path: lodPath, bytes: lodBytes.byteLength, sha256: sha256(lodBytes), target: lods![i], triangles: lod.triangles, method: lod.method });
   }
@@ -504,7 +520,7 @@ export function createServer(): McpServer {
     await prepareOut(out);
     const { doc } = await readDoc(path);
     const preview = (await renderPreview(doc, view, size))!;
-    if (out) await writeFile(out, preview.png);
+    if (out) await writeOutAtomic(out, preview.png);
     return reply({ path, views: preview.views, camera: preview.cameras[0].camera, cameras: preview.cameras, width: preview.width, height: preview.height, ...(out ? { out } : {}) },
       `Rendered ${view} of ${basename(path)} (${preview.width}x${preview.height})${out ? ` → ${out}` : ''}`, { image: preview.image });
   });
@@ -541,7 +557,7 @@ export function createServer(): McpServer {
       const before = beforeIr ? snapshotScene(beforeIr) : EMPTY_SNAPSHOT;
       const summary = await optimize(doc, { profile: prof, textureFormat, verify, targetTriangles, keepViews: true });
       const outBytes = await io.writeBinary(doc);
-      if (!dry_run) await writeFile(outPath, outBytes);
+      if (!dry_run) await writeOutAtomic(outPath, outBytes);
       const afterDoc = quiet(await io.readBinary(outBytes));
       const after = analyze(afterDoc, { profile: prof, filePath: outPath, fileBytes: outBytes.byteLength });
       if (summary.perceptual) applyPerceptualVerdict(after, summary.perceptual, { lostAt: summary.fidelityLostAt, geometrySsimMin: summary.geometrySsimMin });
@@ -654,7 +670,7 @@ export function createServer(): McpServer {
     const beforeSnap = snapshotScene(beforeIr);
     const summary = await optimize(doc, { profile: prof, targetTriangles, textures, compress, textureFormat, verify, keepViews: true });
     const outBytes = await io.writeBinary(doc);
-    if (!dry_run) await writeFile(outPath, outBytes);
+    if (!dry_run) await writeOutAtomic(outPath, outBytes);
     const afterDoc = quiet(await io.readBinary(outBytes));
     const after = analyze(afterDoc, { profile: prof, filePath: outPath, fileBytes: outBytes.byteLength });
     if (summary.perceptual) applyPerceptualVerdict(after, summary.perceptual, { lostAt: summary.fidelityLostAt, geometrySsimMin: summary.geometrySsimMin });
@@ -674,6 +690,7 @@ export function createServer(): McpServer {
       fidelity: fidelityOf(summary, after),
       after: card,
       lods: lodFiles,
+      ...(compress ? { hint: MESHOPT_DECODER_HINT } : {}),
       dry_run, written: !dry_run,
       diff: diffScenes(beforeSnap, afterIr),
       post_validation: post.validation,
@@ -687,6 +704,10 @@ export function createServer(): McpServer {
       'image silhouette and projects the source image back on as texture. USE THIS instead of ' +
       'generation for flat artwork: logos, wordmarks, icons, stickers. Use generation for ' +
       'photographic or dimensional subjects. Supports a signage-style bevel on the rims. ' +
+      'Curve fidelity is bounded by source resolution: SVG input is rasterized at 300dpi ' +
+      'before tracing, but a PNG/JPEG/WebP is traced at its own pixel size, so a round or ' +
+      'curved silhouette under ~500px across measurably facets (a few percent of its radius) ' +
+      '— export raster art at 512px+ if a logo has curves. ' +
       'Returns the mesh stats, diff (the prims created), post_validation, and a thumbnail of the forged piece. dry_run=true writes nothing.',
     inputSchema: {
       path: z.string().describe('Absolute path to a PNG/JPEG/WebP with transparent or white background'),
@@ -722,8 +743,7 @@ export function createServer(): McpServer {
       dry_run: DRY_RUN,
     },
   }, async ({ path, out, mode, matte, matte_tolerance, matte_preview, threshold, width, depth, bevel, bevelSegments, layers, pillow, emboss, preset, simplify, texture, color, metallic, roughness, preview, render, dry_run }) => {
-    let bytes: Buffer;
-    try { bytes = await readFile(path); } catch (err) { throw Object.assign(new Error(`Cannot read ${path}: ${err instanceof Error ? err.message : String(err)}`), { code: 'FILE_NOT_FOUND' }); }
+    const bytes = await readInputFile(path);
 
     // Preview: the cut as a picture plus its numbers, before any geometry
     // exists. Tuning a tolerance by forging, rendering and squinting at a
@@ -740,7 +760,7 @@ export function createServer(): McpServer {
     });
     const io = await createNodeIO();
     const outBytes = await io.writeBinary(doc);
-    if (!dry_run) await writeFile(out, outBytes);
+    if (!dry_run) await writeOutAtomic(out, outBytes);
     const image = await renderPreview(doc, previewKind(preview, render) as PreviewKind);
     const afterIr = await glbScene(io, outBytes, out);
     const post = postValidation(afterIr);
@@ -779,8 +799,10 @@ export function createServer(): McpServer {
     annotations: WRITES_FILES,
     description:
       'Export a GLB as binary STL for 3D printing — scaled to millimeters, rotated z-up (both reported as AXIS_CONVERTED / SCALE_CONVERTED). ' +
-      'Reports watertightness (glbforge-extruded assets are watertight by construction; ' +
-      'simplified AI meshes usually are too). Returns a thumbnail of the exported geometry. dry_run=true writes nothing.',
+      'Reports watertightness measured on the merged geometry actually written, so a seam between separately-meshed parts ' +
+      '(e.g. a layered/pillowed forge extrusion) counts even though no single mesh is non-manifold on its own. ' +
+      'Single-layer extrusions and simplified AI meshes are usually watertight; layered or pillowed ones sometimes are not — check the returned field. ' +
+      'Returns a thumbnail of the exported geometry. dry_run=true writes nothing.',
     inputSchema: {
       path: z.string().describe('Absolute path to the .glb'),
       out: z.string().describe('Absolute output path for the .stl'),
@@ -792,11 +814,14 @@ export function createServer(): McpServer {
   }, async ({ path, out, sizeMm, preview, render, dry_run }) => {
     await prepareOut(out, dry_run);
     const { doc, bytes } = await readDoc(path);
-    const report = analyze(doc, { profile: getProfile('mobile-hero') });
-    const topo = report.geometry.topology!;
     const beforeIr = fromGltf(doc, { format: 'glb', sourcePath: path, fileBytes: bytes.byteLength });
-    const { stl, triangles, sizeMm: dims } = toStl(doc, { targetSizeMm: sizeMm });
-    if (!dry_run) await writeFile(out, stl);
+    // Watertightness is measured on the merged, printed geometry itself
+    // (toStl's own topology), not per source mesh — a seam between
+    // separately-meshed parts (e.g. glbforge's own layered/pillowed forge
+    // output) can be non-manifold only once merged, which a per-mesh check
+    // never sees.
+    const { stl, triangles, sizeMm: dims, topology: topo } = toStl(doc, { targetSizeMm: sizeMm });
+    if (!dry_run) await writeOutAtomic(out, stl);
     const image = await renderPreview(doc, previewKind(preview, render) as PreviewKind);
     const watertight = topo.boundaryEdges === 0 && topo.nonManifoldEdges === 0;
     const errors: Diagnostic[] = [
@@ -840,7 +865,7 @@ export function createServer(): McpServer {
     const beforeIr = fromGltf(doc, { format: 'glb', sourcePath: path, fileBytes: bytes.byteLength });
     const beforeSnap = snapshotScene(beforeIr);
     const result = await toUsdz(doc, { colorFormat: jpeg ? 'jpeg' : 'png', format });
-    if (!dry_run) await writeFile(out, result.usdz);
+    if (!dry_run) await writeOutAtomic(out, result.usdz);
     const image = await renderPreview(doc, previewKind(preview, render) as PreviewKind);
     const { ir: afterIr, container, layer } = usdzScene(result.usdz, out);
     const post = postValidation(afterIr, { container, layer });
@@ -887,7 +912,7 @@ export function createServer(): McpServer {
     const result = animate(doc, { preset: preset as (typeof ANIMATE_PRESETS)[number], duration, amplitude, fps, name });
     const io = await createNodeIO();
     const outBytes = await io.writeBinary(doc);
-    if (!dry_run) await writeFile(out, outBytes);
+    if (!dry_run) await writeOutAtomic(out, outBytes);
     const afterIr = fromGltf(doc, { format: 'glb', sourcePath: out, fileBytes: outBytes.byteLength });
     const animation = inspectAnimation(afterIr);
     const clip = animation.clips.find((c) => c.name === result.clip) ?? null;
@@ -970,7 +995,7 @@ export function createServer(): McpServer {
     if (!out) throw new Error('pass "out" to download the finished model');
     await prepareOut(out, dry_run);
     const bytes = await client.downloadGlb(await client.resultGlbUrl(FAL_MODELS[model], requestId));
-    if (!dry_run) await writeFile(out, bytes);
+    if (!dry_run) await writeOutAtomic(out, bytes);
     const io = await createNodeIO();
     const doc = quiet(await io.readBinary(new Uint8Array(bytes)));
     const image = await renderPreview(doc, previewKind(preview, render) as PreviewKind);
@@ -1067,7 +1092,7 @@ export function createServer(): McpServer {
     }
     await prepareOut(out, dry_run);
     const bytes = await client.downloadModel(task, 'glb');
-    if (!dry_run) await writeFile(out, bytes);
+    if (!dry_run) await writeOutAtomic(out, bytes);
     const io = await createNodeIO();
     const doc = quiet(await io.readBinary(new Uint8Array(bytes)));
     const image = await renderPreview(doc, previewKind(preview, render) as PreviewKind);
