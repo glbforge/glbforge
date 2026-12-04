@@ -179,24 +179,51 @@ export default function App() {
   }
 }
 
+/** How many node names the emitted comment lists before it says "and N more". */
+const MAX_LISTED_NAMES = 24;
+
+// U+2028 and U+2029, built from their code points so this source file never
+// contains either character raw.
+const UNICODE_LINE_SEPARATORS = new RegExp(`[${String.fromCharCode(0x2028, 0x2029)}]`, 'g');
+
+/**
+ * A node name as it may appear in emitted source: a double-quoted string
+ * literal in which nothing can end the line.
+ *
+ * A GLB's node names are data from whoever authored the file, and they are
+ * written into `//` comments in the generated `App.tsx`. A `//` comment ends
+ * at any ECMAScript line terminator, so a raw name carrying one would end the
+ * comment and leave the rest of the name on its own line, as code the
+ * scaffolded project then builds and runs. `JSON.stringify` escapes LF, CR
+ * and every other control character, but leaves U+2028 and U+2029 as they
+ * are — and both of those are line terminators too.
+ */
+function quoteName(name: string): string {
+  return JSON.stringify(name).replace(UNICODE_LINE_SEPARATORS, (c) => `\\u${c.charCodeAt(0).toString(16)}`);
+}
+
 /**
  * A `useGLTF(...)` call already returns `nodes`/`materials` maps keyed by
  * name (drei/three-stdlib populate them from the GLB whether or not the
  * emitted component destructures them) — this only surfaces the names so an
  * agent reading the generated file can reach for one part without opening
- * the GLB again first.
+ * the GLB again first. Names go through `quoteName`, and only the first
+ * `MAX_LISTED_NAMES` are listed: an asset can carry thousands of mesh nodes.
  */
 function nodeNamesComment(names: string[]): string {
   if (names.length === 0) return '';
+  const first = quoteName(names[0]);
   if (names.length === 1) {
-    return `// This asset's one mesh node is named "${names[0]}".`;
+    return `// This asset's one mesh node is named ${first}.`;
   }
-  return `// This asset has ${names.length} named mesh nodes: ${names.join(', ')}.
+  const listed = names.slice(0, MAX_LISTED_NAMES).map(quoteName).join(', ');
+  const more = names.length > MAX_LISTED_NAMES ? `, and ${names.length - MAX_LISTED_NAMES} more` : '';
+  return `// This asset has ${names.length} named mesh nodes: ${listed}${more}.
 // useGLTF's return also carries \`nodes\`/\`materials\` maps keyed by these
 // names — to hook up interaction on one part instead of the whole scene,
 // destructure them alongside \`scene\` and render that node directly:
 //   const { scene, nodes, materials } = useGLTF(...);
-//   <primitive object={nodes['${names[0]}']} material={materials['${names[0]}']} onPointerOver={...} />`;
+//   <primitive object={nodes[${first}]} material={materials[${first}]} onPointerOver={...} />`;
 }
 
 /** Model component source for scaffold output when LOD siblings exist. */

@@ -30,7 +30,7 @@ describe('glbforge scaffold: named mesh nodes', () => {
     expect(app).toContain('layer-3');
     // Points at the runtime escape hatch, not just the names.
     expect(app).toContain('nodes, materials');
-    expect(app).toMatch(/nodes\['layer-0'\]/);
+    expect(app).toContain('nodes["layer-0"]');
   });
 
   it("names a single-mesh asset's one node instead of staying silent", async () => {
