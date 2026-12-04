@@ -12,6 +12,8 @@
     "bin.mjs",
     "main.mjs",
     "brain.mjs",
+    "hook.mjs",
+    "hooks.mjs",
     "preload.cjs",
     "mcp.mjs",
     "reply-target.mjs",
