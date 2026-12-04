@@ -127,7 +127,7 @@ regressions; latency numbers moved within normal host noise
 (`optimize_glb` p50 2307ms vs. 2350ms before, `analyze_glb` p50 48ms vs.
 44ms) — not touched by this pass's code path, not re-frozen.
 
-### L15 · `fixed` · nothing checked GLBForge's shipped bytes against the official glTF spec validator; the one fixture that would have failed had a silent `JOINTS_0`/`WEIGHTS_0` spec-hygiene bug of its own
+### L218 · `fixed` · nothing checked GLBForge's shipped bytes against the official glTF spec validator; the one fixture that would have failed had a silent `JOINTS_0`/`WEIGHTS_0` spec-hygiene bug of its own
 
 Measured: ran the reference Khronos `gltf-validator` against real
 `optimize()` output (a checked-in asset, `mobile-hero` profile),
@@ -145,3 +145,7 @@ paths, so a future change that *does* introduce a spec violation into
 shipped bytes fails a test instead of going unnoticed — nothing previously
 checked this at all, since `analyze`/`inspect` only ever graded a file
 against GLBForge's own rule packs, not the spec itself.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L218`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

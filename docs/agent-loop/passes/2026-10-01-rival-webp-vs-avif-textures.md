@@ -148,7 +148,7 @@ so file-add timestamps don't reliably date when content was last
 site is shipping a demo asset ~1.14MB heavier than its own current
 optimizer would produce from the same pixels, a 34% cut on the whole file.
 Not a rival finding (no competing tool involved) and not mine to fix this
-pass — flagged as `L16` below for an archaeologist, auditor, or the info
+pass — flagged as `L224` below for an archaeologist, auditor, or the info
 pass to pick up (likely: rebuild `site/models/cat.glb` through current
 `optimize()`, or confirm deliberately).
 
@@ -160,7 +160,7 @@ summary to the before run (same surface, same advice/vocab/latency
 buckets within noise, no regressions vs. `docs/agent-loop/baseline.json`).
 No baseline edit — nothing moved.
 
-### L15 · `open` · `optimize()`'s WebP-only texture path loses to AVIF on normal maps specifically, at a steep encode-time cost
+### L223 · `open` · `optimize()`'s WebP-only texture path loses to AVIF on normal maps specifically, at a steep encode-time cost
 
 Measured on `site/models/cat.glb`'s real textures, run through `optimize()`'s
 actual `textureCompress` calls (not reimplemented) and scored with the
@@ -178,7 +178,7 @@ opt-in `--avif` (or a normal-map-only AVIF override) with the latency cost
 stated up front, not a default-path swap — a feature decision for the
 maintainer, not a pass-sized fix.
 
-### L16 · `open` · `site/models/cat.glb`'s shipped normal map is ~7.8x larger than what `optimize()`'s current pipeline produces from the same pixels
+### L224 · `open` · `site/models/cat.glb`'s shipped normal map is ~7.8x larger than what `optimize()`'s current pipeline produces from the same pixels
 
 Measured, not inferred: feeding `cat.glb`'s own embedded textures through
 `optimize()`'s actual `textureCompress` calls today yields `normal`:
@@ -195,3 +195,7 @@ texture-free per `listTextures()` so not exposed to this specific bug)
 through current `optimize()` and recommit, or a maintainer confirming the
 larger file is deliberate (e.g. hand-picked for showcase quality) and this
 is `wontfix`.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L223`, `L16` → `L224`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

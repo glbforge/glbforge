@@ -139,7 +139,7 @@ Full suite after: 176/179 core (+2 tests, 3 LFS-skip unchanged), 44/44 mcp,
 `node scripts/ledger.mjs --check`, the extrude→analyze dogfood, and the
 `ship` dogfood (both ci-ring.png and ci-badge.png) — all pass unchanged.
 
-### L12 · `fixed` · `analyze()`'s topology pass re-solved two problems the codebase had already solved faster elsewhere
+### L201 · `fixed` · `analyze()`'s topology pass re-solved two problems the codebase had already solved faster elsewhere
 
 `analyze/geometry.ts`'s `computeTopology` built a string key per vertex
 (twice — once for the position-only weld, once for the all-attribute weld)
@@ -156,9 +156,9 @@ output verified byte-identical via the full existing suite (particularly
 test. No baseline.json change — probe reported no regressions, and every
 tool's numbers improved or stayed within noise.
 
-### L13 · `open` · the already-shipped `canonicalByPosition` (normals.ts) has the same low-bit-masking weakness this pass fixed in `analyze/geometry.ts`
+### L70 · `open` · the already-shipped `canonicalByPosition` (normals.ts) has the same low-bit-masking weakness this pass fixed in `analyze/geometry.ts`
 
-While diagnosing L12's hash-quality bug, checked whether
+While diagnosing L201's hash-quality bug, checked whether
 `normals.ts`'s `canonicalByPosition` — already in production, backing
 `inspect/topology.ts`'s `meshTopology` (packs, `inspectGeometry`) and
 `computeSmoothNormals` — has the same failure mode. It does:
@@ -169,19 +169,19 @@ quantized-position array (values rounded to integers in a ±32000 range, the
 `KHR_mesh_quantization`-decoded case CLAUDE.md's `readFloat()` note exists
 for) landed **~100 avg probes/lookup** at both 12,000 and 50,000 vertices,
 against ~1–2 expected. Absolute cost stayed small at these sizes (~11ms) —
-this function only hashes 3 components (position alone, not L12's
+this function only hashes 3 components (position alone, not L201's
 full-attribute case), so the clustering is real but not yet dramatic at the
 scales tested here. Not fixed in this pass: `canonicalByPosition` backs
 `test/packs.test.ts`'s frozen finding sets and `computeSmoothNormals`
 (used throughout `optimize()`), so a change needs the same equivalence
-rigor L12 got, and this pass was already substantial. Closing this would be
+rigor L201 got, and this pass was already substantial. Closing this would be
 importing the same fmix32 finalizer this pass added into
 `normals.ts`'s hash before the mask, then re-running the full suite +
 `test/usd-oracle.py` if touched geometry that feeds USD export.
 
 ## Left open
 
-- L13 above.
+- L70 above.
 - Did not attempt to profile the LFS-gated Meshy fixtures (34–93MB,
   2M-triangle scale, where CLAUDE.md's own topology.ts comment cites the
   Map-vs-radix numbers) — not fetched in this sandbox. The three
@@ -193,3 +193,7 @@ importing the same fmix32 finalizer this pass added into
   during profiling) — that's `verifyRig()`, explicitly frozen in CLAUDE.md;
   changing it is "a deliberate pass of its own," not a side effect of a
   topology fix.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L201`, `L13` → `L70`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

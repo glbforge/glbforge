@@ -20,7 +20,7 @@ GLBForge's own check). Asset: a real two-color PNG run through
 `layered extrusion` test in `core/test/analyze.test.ts` and to the
 `logo-keychain` MCP prompt's own recommendation (`layers`, `pillow`).
 
-### L15 · `fixed` · `export_stl`'s watertight verdict missed non-manifold seams between a layered/pillowed forge extrusion's separate layer meshes
+### L222 · `fixed` · `export_stl`'s watertight verdict missed non-manifold seams between a layered/pillowed forge extrusion's separate layer meshes
 
 **Measured, isolating the trigger (glbforge's own topology vs. manifold-3d, same STL bytes):**
 
@@ -99,3 +99,7 @@ The regression test needs no external kernel: it cross-checks GLBForge's
 old and new topology measurements against each other on the same bytes,
 which is sufficient once the discrepancy is established against a real
 independent oracle, as done here.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L222`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

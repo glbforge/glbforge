@@ -118,7 +118,7 @@ measured" claim, true for base color (verified by this same harness,
 not hold for normal maps — there is no visible-loss measurement to fail,
 because the harness never looks.
 
-### L15 · `open` · `optimize()`'s SSIM gate cannot see normal-map quality at all, yet a normal-map-specific quality setting is justified by an appeal to what it would show
+### L211 · `open` · `optimize()`'s SSIM gate cannot see normal-map quality at all, yet a normal-map-specific quality setting is justified by an appeal to what it would show
 
 Measured above, with a passing regression test
 (`packages/core/test/perceptual.test.ts`, "normal map sampling") that pins
@@ -150,7 +150,7 @@ Added a clarifying line to `CLAUDE.md` next to the existing base-color
 transfer-function rule, so the next pass doesn't have to re-derive this from
 `render.ts`'s source.
 
-### L16 · `open` · `mobile-hero`'s published rationale says "near-lossless for normal maps"; the shipped code hasn't done that since before this repo's earliest reachable history here
+### L212 · `open` · `mobile-hero`'s published rationale says "near-lossless for normal maps"; the shipped code hasn't done that since before this repo's earliest reachable history here
 
 `profiles.ts`'s `mobileHeroV1.rationale.maxTextureBytes`: *"WebP at quality
 82 (near-lossless for normal maps) keeps three 2K maps around 1–3MB."*
@@ -182,7 +182,7 @@ re-frozen.
 
 ## Left open
 
-- `L15`, `L16` above — both need a maintainer call (a shading-model change
+- `L211`, `L212` above — both need a maintainer call (a shading-model change
   needs LFS access this sandbox doesn't have; a rationale correction needs
   a versioning-policy call this pass isn't positioned to make).
 - Did not chase whether ORM (occlusion/roughness/metalness) textures have
@@ -197,3 +197,7 @@ re-frozen.
   wrong.
 - `L4` (`site/llms.txt` version line) untouched, per the standing
   instruction.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L211`, `L16` → `L212`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

@@ -50,7 +50,7 @@ and whether the `args` exec form is honoured). All confirmed correct —
 version, which is exactly why the installer writes the shell form. No
 finding there.
 
-### L12 · `fixed` · `@glbforge/companion`'s npm package never shipped `hook.mjs` / `hooks.mjs`
+### L205 · `fixed` · `@glbforge/companion`'s npm package never shipped `hook.mjs` / `hooks.mjs`
 
 `companion/package.json`'s `"files"` array listed `bin.mjs`, `main.mjs`,
 `brain.mjs`, `preload.cjs`, `mcp.mjs`, `renderer/`, `README.md` — everything
@@ -116,3 +116,7 @@ doesn't have.
   `hooks.mjs` reaching a file outside `files`. Worth a maintainer decision
   on whether `companion/`'s tests should run somewhere on a schedule, but
   that's a CI/infra call outside this pass's mandate.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L205`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

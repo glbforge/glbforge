@@ -20,7 +20,7 @@ Fed both outputs to `companion/renderer/app.js`'s exact loader wiring — `new G
 
 Two real disagreements resolved the same direction: GLBForge's own promised KTX2 path is unusable in GLBForge's own shipped desktop consumer, confirmed, not merely suspected.
 
-### L15 · `fixed` · companion's own README conceded a KTX2 loss to a bare three.js consumer — verified real, closed
+### L217 · `fixed` · companion's own README conceded a KTX2 loss to a bare three.js consumer — verified real, closed
 
 `companion/renderer/app.js` shipped a `GLTFLoader` with no `KTX2Loader` registered, so any GLB produced by `optimize()`'s own documented `textureFormat: 'ktx2'` path threw `THREE.GLTFLoader: setKTX2Loader must be called before loading KTX2 textures` synchronously in `loader.parse()` — confirmed on both a minimal repro and a real KTX2-textured fixture (`site/models/cat.glb` run through `optimize()`), in two independent harnesses using companion's exact `three@0.169.0` wiring. `companion/README.md` had documented this as a permanent limitation ("KTX2 textures are **not** decoded here") since the package's introduction; it was real, and it was three lines to close (register `KTX2Loader`, pointed at the transcoder WASM `three` already ships — `main.mjs`'s static server already proxies `node_modules/three/*`, so nothing new needs to be served).
 
@@ -45,3 +45,7 @@ After:  Surface 28 tools; Advice 3/3 (1); 0 new findings; 0 dangling; Vocab 33/1
 Identical shape both sides (expected — this pass never touched an MCP-surfaced package). Latency moved within the same host-noise band other same-day passes reported (`optimize_glb` 2254/3476 → 2598/2932 p50/p90); not re-frozen, no baseline edit.
 
 `pnpm docs:check`: passes unchanged — `companion/` is outside its scope (tool/verb counts come from `packages/mcp`/`packages/cli`, neither touched here).
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L217`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

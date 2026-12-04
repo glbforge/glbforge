@@ -57,7 +57,7 @@ source, three.js has near-zero geometric error and GLBForge doesn't; for
 raster source (the overwhelmingly common logo/PNG case GLBForge is actually
 built for), three.js isn't a comparison, it's a different, harder job.*
 
-### L12 · `fixed` · `extrude_image`'s curve fidelity is resolution-bounded and nothing said so
+### L209 · `fixed` · `extrude_image`'s curve fidelity is resolution-bounded and nothing said so
 
 While building the table, checked why `extrudeImage` (`core/src/extrude/index.ts`)
 already handles SVG input by rasterizing it "generously... so the trace grid
@@ -85,7 +85,7 @@ fails without the fix. No behavior change — geometry, triangle counts, and
 every existing fixture are untouched (`pnpm -r test` after the fix: same
 177+3-skipped/2/46/5 pass counts as before it).
 
-L12 is closed as an advice fix, not a behavior fix: the raster-resolution
+L209 is closed as an advice fix, not a behavior fix: the raster-resolution
 ceiling itself is untouched and, on the numbers above, an inherent cost of
 tracing pixels rather than a bug. A future pass could raise the default trace
 ceiling or add a `next_actions`-style warning when a traced polygon looks too
@@ -99,3 +99,7 @@ No regressions vs baseline before or after the fix; latency numbers moved
 within normal noise (this host, not the committed baseline — see
 `docs/agent-loop/baseline.json`'s own caveat). Full markdown attached to the
 PR.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L209`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

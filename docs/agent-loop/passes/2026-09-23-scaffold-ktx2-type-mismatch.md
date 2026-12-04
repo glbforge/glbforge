@@ -21,7 +21,7 @@ printed next step (`cd viewer && pnpm install && pnpm dev`) to completion —
 not just reading the emitted source, which is as far as three earlier
 auditor passes (pass4, pass5, pass6) went on this exact command.
 
-### L12 · `fixed` · `glbforge scaffold`'s emitted viewer fails its own `build` script on a type error
+### L203 · `fixed` · `glbforge scaffold`'s emitted viewer fails its own `build` script on a type error
 
 `pnpm install && pnpm run build` in the scaffolded project (`tsc -b && vite
 build`, exactly what `package.json` declares and what `pnpm dev`'s sibling
@@ -66,9 +66,9 @@ this test checks; it does mean the KTX2 transcoder's `public/basis` copy
 step doesn't run, but that's the postinstall script's job at asset-serving
 time, not the build's.
 
-### L13 · `fixed` · `glbforge scaffold`'s printed next step silently loses the viewer's dependencies inside a host pnpm workspace
+### L204 · `fixed` · `glbforge scaffold`'s printed next step silently loses the viewer's dependencies inside a host pnpm workspace
 
-Chasing L12 down turned up a second, worse defect in the same command. The
+Chasing L203 down turned up a second, worse defect in the same command. The
 scaffolded viewer is deliberately not a workspace member (comment at the
 top of `scaffold.ts`), and `README.md`'s own usage example already knows
 this — it runs `pnpm install --ignore-workspace` after `scaffold`. But the
@@ -94,7 +94,7 @@ react/three/vite installed. The next step an agent would take,
 `pnpm dev`/`pnpm run build`, then fails with a wall of `Cannot find module
 'react'` (and 'three-stdlib', '@react-three/fiber', …) that has nothing to
 do with the actual cause: the *previous* command silently did nothing, and
-nothing said so. This is worse than L12's build-time type error — it's a
+nothing said so. This is worse than L203's build-time type error — it's a
 success message on the step that failed.
 
 This also means the three prior auditor passes that logged walking
@@ -111,7 +111,7 @@ no-op in `examples/viewer-probe/` (not committed — deleted after) both
 before and after, confirming the flag is what makes the difference for a
 real top-level invocation.
 
-`packages/cli/test/scaffold.test.ts` now has two cases: the L12 regression
+`packages/cli/test/scaffold.test.ts` now has two cases: the L203 regression
 (builds the scaffolded viewer for real, `pnpm install --ignore-scripts` +
 `pnpm run build`, and asserts the printed instructions contain
 `--ignore-workspace`), and a second case that builds a synthetic host
@@ -135,3 +135,7 @@ left it out of the committed test rather than assert something that would
 be sandbox-version-dependent rather than product-dependent. Noting it here
 in case a future pass's `pnpm install` or `pnpm approve-builds` behaves
 unexpectedly inside a `pnpm test` run and wonders whether it's new.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L203`, `L13` → `L204`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

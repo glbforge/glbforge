@@ -41,7 +41,7 @@ with `ModelViewerElement.meshoptDecoderLocation` wired in (the same line
 confirmed by identical measured bounding boxes before/after. So the gap
 was real, and the fix was verified, not assumed.
 
-### L15 · `fixed` · optimize()'s default EXT_meshopt_compression output silently fails to load in `<model-viewer>` / plain three.js, and nothing told an integrator that
+### L215 · `fixed` · optimize()'s default EXT_meshopt_compression output silently fails to load in `<model-viewer>` / plain three.js, and nothing told an integrator that
 
 Measured, reproduced and fixed as described above. `site/index.html` was the
 only place in the repo that knew a consumer needs to wire a meshopt decoder
@@ -70,3 +70,7 @@ handle the same extension gracefully (no Blender or usdzconvert in this
 sandbox to try) — a future rival or integrator pass with those tools
 available could extend this to "does *every* common consumer need the same
 wiring, or is model-viewer/three.js the one that's silent about it."
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L215`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

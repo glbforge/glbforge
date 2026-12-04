@@ -173,7 +173,7 @@ from the "Method" section above using only `@gltf-transform/core` and
 `@glbforge/core`'s existing exports (`computeSmoothNormals`, `renderRaw`,
 `ssim`, `verifyRig`) plus `@gltf-transform/functions`' `normals()`.
 
-### L15 · `open` · `computeSmoothNormals()` has no crease-angle threshold — it over-smooths hard edges on normal-less meshes, and there's no test for the case it doesn't handle
+### L210 · `open` · `computeSmoothNormals()` has no crease-angle threshold — it over-smooths hard edges on normal-less meshes, and there's no test for the case it doesn't handle
 
 Measured: a welded, `NORMAL`-less unit cube rendered through
 `computeSmoothNormals()` (as `optimize()` and the renderer's own fallback
@@ -205,3 +205,7 @@ kind of reason) as its own calibration pass, or (b) a documented decision
 that hard-surface, normal-less input is out of scope and callers should
 author `NORMAL` themselves for such assets — either is fine, but right now
 neither is written down anywhere and the gap is silent.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L210`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

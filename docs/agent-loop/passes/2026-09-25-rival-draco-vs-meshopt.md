@@ -128,7 +128,7 @@ call.
 `pnpm probe -- --json /tmp/probe-after.json --no-live`: identical to the
 before run. No `baseline.json` edit — nothing moved.
 
-### L12 · `open` · `optimize()`'s only geometry codec (meshopt) loses to Draco on raw bytes, and the gap flips once gzip is accounted for
+### L208 · `open` · `optimize()`'s only geometry codec (meshopt) loses to Draco on raw bytes, and the gap flips once gzip is accounted for
 
 Measured on `assets/sample-ring.glb` (2,048 triangles, GLBForge's own
 `extrude` output — the only non-LFS raw fixture in the repo) against
@@ -151,3 +151,7 @@ like any other budget-profile change, or (b) a documented decision that
 meshopt's gzip-friendliness is the actual design goal and raw-byte
 comparisons against Draco are apples-to-oranges — either is fine, but right
 now neither is written down anywhere.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L208`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

@@ -14,7 +14,7 @@ are merged, so `main`'s ledger only knows about the 14 findings from before
 ("`computeSmoothNormals()` vs gltf-transform's `normals()` on hard-edged
 geometry") — read its PR body before starting. It measures *shape fidelity*
 (flat vs. smooth shading, SSIM on a cube vs. a sphere) and leaves open
-`L15`: "`computeSmoothNormals()` has no crease-angle threshold." This pass
+`L210`: "`computeSmoothNormals()` has no crease-angle threshold." This pass
 measures something disjoint: the **byte cost** of synthesizing normals at
 all, on a mesh whose source never had any — not touched by `#52` or any
 other open title. No overlap; proceeding.
@@ -112,7 +112,7 @@ strict-spec viewer disagree, which is a stability argument for baking) is
 a design call, not a bug I can safely make from here — same reasoning
 `#52` gave for not touching `computeSmoothNormals()` itself.
 
-### L15 · `open` · `optimize()` bakes `NORMAL` unconditionally when absent, at a measured byte cost, with no opt-out and no reporting of the cost
+### L221 · `open` · `optimize()` bakes `NORMAL` unconditionally when absent, at a measured byte cost, with no opt-out and no reporting of the cost
 
 Measured on a synthetic rigged fixture (1,472 tri, 768 vert, no source
 `NORMAL`): GLBForge's compressed output is 12,920 bytes vs. 9,400 bytes
@@ -151,8 +151,12 @@ committing; none are part of this diff.
 
 ## Left open
 
-- `L15` above — a design call on whether/how to close the byte gap.
+- `L221` above — a design call on whether/how to close the byte gap.
 - The rotation-visibility gap (this pass's "Role" section): two prior
   passes (2026-09-25 Draco, 2026-09-26 `#52`) already flagged it and
   nothing has changed. Worth the maintainer's attention directly, since no
   pass-file heading fixes a merge backlog — only merging does.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L221`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

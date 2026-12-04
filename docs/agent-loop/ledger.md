@@ -12,11 +12,32 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**0 open** · 15 closed · 15 passes
+**20 open** · 33 closed · 49 passes
 
 ## Open
 
-Nothing open.
+| id | state | finding | first seen | last touched |
+|---|---|---|---|---|
+| `L30` | open | `analyze_glb` and `inspect` disagree about whether a spec-invalid primitive has any geometry at all — and `analyze` scores it 95/100 "passed" | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
+| `L31` | open | GLBForge gives no diagnostic for genuine glTF spec violations the reference validator rejects outright (bad accessor bounds, non-unit normals, out-of-range indices) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
+| `L32` | open | the ledger's "next free id" is unreliable across concurrent unmerged passes — seven of seven open PRs collided on `L12` | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
+| `L36` | watching | GLBForge's SSIM diverges from the Wang et al. reference implementation by up to 0.019, on synthetic full-coverage extremes only | [2026-09-24](passes/2026-09-24-rival-ssim-oracle.md) | [2026-09-24](passes/2026-09-24-rival-ssim-oracle.md) |
+| `L37` | open | `buildLod`'s cluster-fallback path (grid clustering, used specifically on the forge's own non-manifold stacked-layer output) loses 2-4x on geometric fidelity to a rival simplifier at matched triangle budgets, and nothing records this happened | [2026-09-25](passes/2026-09-25-rival-lod-fidelity.md) | [2026-09-25](passes/2026-09-25-rival-lod-fidelity.md) |
+| `L39` | open | finding ids collide silently across concurrently-branched passes (`L12` claimed by 7 open PRs, `L13` by 2) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
+| `L90` | open | An independent WebGL PBR render finds no visible benefit to normal maps' quality-95 override over the quality-82 every other texture slot gets | [2026-09-27](passes/2026-09-27-rival-webgl-normalmap-oracle.md) | [2026-09-27](passes/2026-09-27-rival-webgl-normalmap-oracle.md) |
+| `L91` | open | `harness/render.ts`'s SSIM gate has no shading term for metallicRoughness or emissive | [2026-09-27](passes/2026-09-27-rival-pbr-slot-blindspot.md) | [2026-09-27](passes/2026-09-27-rival-pbr-slot-blindspot.md) |
+| `L120` | open | `draw_call_estimate` doesn't count what a real renderer pays for `KHR_materials_transmission` | [2026-09-28](passes/2026-09-28-rival-transmission-draw-cost.md) | [2026-09-28](passes/2026-09-28-rival-transmission-draw-cost.md) |
+| `L200` | open | `optimize()`'s texture re-encode never sets libwebp's `effort`, leaving ~48% of its own wall-clock on the table for ~5-10% smaller files, with no policy decision made either way | [2026-09-28](passes/2026-09-28-performance-optimize-pipeline-breakdown.md) | [2026-09-28](passes/2026-09-28-performance-optimize-pipeline-breakdown.md) |
+| `L208` | open | `optimize()`'s only geometry codec (meshopt) loses to Draco on raw bytes, and the gap flips once gzip is accounted for | [2026-09-25](passes/2026-09-25-rival-draco-vs-meshopt.md) | [2026-09-25](passes/2026-09-25-rival-draco-vs-meshopt.md) |
+| `L210` | open | `computeSmoothNormals()` has no crease-angle threshold — it over-smooths hard edges on normal-less meshes, and there's no test for the case it doesn't handle | [2026-09-26](passes/2026-09-26-rival-normal-synthesis.md) | [2026-09-26](passes/2026-09-26-rival-normal-synthesis.md) |
+| `L211` | open | `optimize()`'s SSIM gate cannot see normal-map quality at all, yet a normal-map-specific quality setting is justified by an appeal to what it would show | [2026-09-26](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) | [2026-09-26](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) |
+| `L212` | open | `mobile-hero`'s published rationale says "near-lossless for normal maps"; the shipped code hasn't done that since before this repo's earliest reachable history here | [2026-09-26](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) | [2026-09-26](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) |
+| `L214` | open | `optimize({ textureFormat: 'ktx2' })` never verifies texture fidelity — not just normal maps (`#53`'s finding), every slot, and it triggers on the requested format alone | [2026-09-27](passes/2026-09-27-rival-ktx2-ssim-blindspot.md) | [2026-09-27](passes/2026-09-27-rival-ktx2-ssim-blindspot.md) |
+| `L216` | open | `animate()`'s new clip vanished from a rigged asset's USDZ export, misdiagnosed by two wrong warnings, then correctly diagnosed but still unrepresentable | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
+| `L220` | watching | MCP output writes were plain `writeFile`, so a process killed mid-write left a truncated file at the exact path a caller's existence check treats as complete | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
+| `L221` | open | `optimize()` bakes `NORMAL` unconditionally when absent, at a measured byte cost, with no opt-out and no reporting of the cost | [2026-09-30](passes/2026-09-30-rival-normal-synthesis-byte-cost.md) | [2026-09-30](passes/2026-09-30-rival-normal-synthesis-byte-cost.md) |
+| `L223` | open | `optimize()`'s WebP-only texture path loses to AVIF on normal maps specifically, at a steep encode-time cost | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| `L224` | open | `site/models/cat.glb`'s shipped normal map is ~7.8x larger than what `optimize()`'s current pipeline produces from the same pixels | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Closed
 
@@ -36,7 +57,25 @@ Nothing open.
 | `L12` | fixed | the Forge section still told visitors the forge only eats flat artwork | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L13` | fixed | USDZ export card omitted node animation, next to a card promising it | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L14` | fixed | `glbforge companion --hooks` existed only in the CHANGELOG | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
-| `L15` | fixed | `toUsdz()`'s reported summary was never cross-checked against a real asset by the reference reader | [2026-09-26](passes/2026-09-26-rival-usd-reference-oracle.md) | [2026-09-26](passes/2026-09-26-rival-usd-reference-oracle.md) |
+| `L38` | fixed | a relative `path` misses silently against the MCP server's own cwd, and the error didn't say so | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
+| `L60` | fixed | `optimize()`'s explicit triangle target can silently miss by 10x on skinned meshes | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) |
+| `L70` | fixed | `canonicalByPosition` (normals.ts) had the same low-bit-masking hash weakness `#30` found and fixed in `analyze/geometry.ts` | [2026-09-23](passes/2026-09-23-analyze-topology-weld-hash.md) | [2026-09-27](passes/2026-09-27-canonical-position-hash-collision.md) |
+| `L100` | fixed | pinned budget profiles never said a newer version existed | [2026-09-27](passes/2026-09-27-archaeologist-pinned-profile-staleness.md) | [2026-09-27](passes/2026-09-27-archaeologist-pinned-profile-staleness.md) |
+| `L150` | fixed | `inspect` never said an asset moves, even right after `animate` | [2026-09-28](passes/2026-09-28-archaeologist-inspect-motion-silence.md) | [2026-09-28](passes/2026-09-28-archaeologist-inspect-motion-silence.md) |
+| `L201` | fixed | `analyze()`'s topology pass re-solved two problems the codebase had already solved faster elsewhere | [2026-09-23](passes/2026-09-23-analyze-topology-weld-hash.md) | [2026-09-23](passes/2026-09-23-analyze-topology-weld-hash.md) |
+| `L202` | fixed | `ROADMAP.md` still listed T7 (companion CLI verb) as open after it was fixed the same day | [2026-09-23](passes/2026-09-23-roadmap-t7-stale.md) | [2026-09-23](passes/2026-09-23-roadmap-t7-stale.md) |
+| `L203` | fixed | `glbforge scaffold`'s emitted viewer fails its own `build` script on a type error | [2026-09-23](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) | [2026-09-23](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) |
+| `L204` | fixed | `glbforge scaffold`'s printed next step silently loses the viewer's dependencies inside a host pnpm workspace | [2026-09-23](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) | [2026-09-23](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) |
+| `L205` | fixed | `@glbforge/companion`'s npm package never shipped `hook.mjs` / `hooks.mjs` | [2026-09-24](passes/2026-09-24-companion-hooks-npm-files.md) | [2026-09-24](passes/2026-09-24-companion-hooks-npm-files.md) |
+| `L206` | fixed | `extrude --json --matte` serialized the internal per-pixel alpha channel, not a summary | [2026-09-24](passes/2026-09-24-extrude-json-alpha-leak.md) | [2026-09-24](passes/2026-09-24-extrude-json-alpha-leak.md) |
+| `L207` | fixed | a vertex with a `NaN`/`Infinite` component on one axis broke the MCP envelope contract for `inspect` and `diff` | [2026-09-24](passes/2026-09-24-nan-vertex-envelope-crash.md) | [2026-09-24](passes/2026-09-24-nan-vertex-envelope-crash.md) |
+| `L209` | fixed | `extrude_image`'s curve fidelity is resolution-bounded and nothing said so | [2026-09-26](passes/2026-09-26-rival-forge-vs-three-extrude.md) | [2026-09-26](passes/2026-09-26-rival-forge-vs-three-extrude.md) |
+| `L213` | fixed | `toUsdz()`'s reported summary was never cross-checked against a real asset by the reference reader | [2026-09-26](passes/2026-09-26-rival-usd-reference-oracle.md) | [2026-09-26](passes/2026-09-26-rival-usd-reference-oracle.md) |
+| `L215` | fixed | optimize()'s default EXT_meshopt_compression output silently fails to load in `<model-viewer>` / plain three.js, and nothing told an integrator that | [2026-09-28](passes/2026-09-28-integrator-model-viewer-meshopt.md) | [2026-09-28](passes/2026-09-28-integrator-model-viewer-meshopt.md) |
+| `L217` | fixed | companion's own README conceded a KTX2 loss to a bare three.js consumer — verified real, closed | [2026-09-29](passes/2026-09-29-rival-companion-ktx2-loader.md) | [2026-09-29](passes/2026-09-29-rival-companion-ktx2-loader.md) |
+| `L218` | fixed | nothing checked GLBForge's shipped bytes against the official glTF spec validator; the one fixture that would have failed had a silent `JOINTS_0`/`WEIGHTS_0` spec-hygiene bug of its own | [2026-09-29](passes/2026-09-29-rival-gltf-validator-oracle.md) | [2026-09-29](passes/2026-09-29-rival-gltf-validator-oracle.md) |
+| `L219` | fixed | eight CLI commands leaked a raw, fileless `TypeError` on a malformed `.glb` instead of naming the file and the stage | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
+| `L222` | fixed | `export_stl`'s watertight verdict missed non-manifold seams between a layered/pillowed forge extrusion's separate layer meshes | [2026-09-30](passes/2026-09-30-rival-stl-watertight-seam.md) | [2026-09-30](passes/2026-09-30-rival-stl-watertight-seam.md) |
 
 ## Roles
 
@@ -45,23 +84,57 @@ Least recently used first. A pass takes the top one — see
 
 | role | passes | last used |
 |---|---|---|
-| integrator | 0 | **never** |
-| performance | 0 | **never** |
-| archaeologist | 0 | **never** |
-| newcomer | 1 | [2026-09-22](passes/2026-09-22-pass6-forge-ship-walkthrough.md) |
-| newcomer-to-new-code | 1 | [2026-09-23](passes/2026-09-23-companion-reply-id.md) |
-| saboteur | 1 | [2026-09-23](passes/2026-09-23-gltf-path-traversal.md) |
 | auditor | 9 | [2026-09-23](passes/2026-09-23-live-check-branch-coupling.md) |
-| rival | 1 | [2026-09-26](passes/2026-09-26-rival-usd-reference-oracle.md) |
+| archaeologist | 3 | [2026-09-28](passes/2026-09-28-archaeologist-inspect-motion-silence.md) |
+| newcomer | 3 | [2026-09-28](passes/2026-09-28-newcomer-animate-to-ar.md) |
+| performance | 3 | [2026-09-28](passes/2026-09-28-performance-optimize-pipeline-breakdown.md) |
+| newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
+| saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
+| integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
+| rival | 19 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
-- **2026-09-26** — [2026-09-26-rival-usd-reference-oracle](passes/2026-09-26-rival-usd-reference-oracle.md) — *rival* — `bcab2a4` — `L15` fixed
+- **2026-10-01** — [2026-10-01-rival-webp-vs-avif-textures](passes/2026-10-01-rival-webp-vs-avif-textures.md) — *rival* — `289eacd` — `L223` open, `L224` open
+- **2026-09-30** — [2026-09-30-rival-stl-watertight-seam](passes/2026-09-30-rival-stl-watertight-seam.md) — *rival* — `289eacd` — `L222` fixed
+- **2026-09-30** — [2026-09-30-rival-normal-synthesis-byte-cost](passes/2026-09-30-rival-normal-synthesis-byte-cost.md) — *rival* — `289eacd` — `L221` open
+- **2026-09-30** — [2026-09-30-integrator-atomic-output-writes](passes/2026-09-30-integrator-atomic-output-writes.md) — *integrator* — `289eacd` — `L220` watching
+- **2026-09-29** — [2026-09-29-saboteur-cli-read-errors](passes/2026-09-29-saboteur-cli-read-errors.md) — *saboteur* — `289eacd` — `L219` fixed
+- **2026-09-29** — [2026-09-29-rival-gltf-validator-oracle](passes/2026-09-29-rival-gltf-validator-oracle.md) — *rival* — `289eacd` — `L218` fixed
+- **2026-09-29** — [2026-09-29-rival-companion-ktx2-loader](passes/2026-09-29-rival-companion-ktx2-loader.md) — *rival* — `289eacd` — `L217` fixed
+- **2026-09-29** — [2026-09-29-newcomer-to-new-code-animate-skinned-usdz](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) — *newcomer-to-new-code* — `289eacd` — `L216` open
+- **2026-09-28** — [2026-09-28-rival-transmission-draw-cost](passes/2026-09-28-rival-transmission-draw-cost.md) — *rival* — `289eacd` — `L120` open
+- **2026-09-28** — [2026-09-28-rival-backlog-saturated](passes/2026-09-28-rival-backlog-saturated.md) — *rival* — `289eacd` — nothing to fix
+- **2026-09-28** — [2026-09-28-performance-optimize-pipeline-breakdown](passes/2026-09-28-performance-optimize-pipeline-breakdown.md) — *performance* — `289eacd` — `L200` open
+- **2026-09-28** — [2026-09-28-newcomer-animate-to-ar](passes/2026-09-28-newcomer-animate-to-ar.md) — *newcomer* — `289eacd` — nothing to fix
+- **2026-09-28** — [2026-09-28-integrator-model-viewer-meshopt](passes/2026-09-28-integrator-model-viewer-meshopt.md) — *integrator* — `289eacd` — `L215` fixed
+- **2026-09-28** — [2026-09-28-archaeologist-inspect-motion-silence](passes/2026-09-28-archaeologist-inspect-motion-silence.md) — *archaeologist* — `289eacd` — `L150` fixed
+- **2026-09-27** — [2026-09-27-rival-webgl-normalmap-oracle](passes/2026-09-27-rival-webgl-normalmap-oracle.md) — *rival* — `bcab2a4` — `L90` open
+- **2026-09-27** — [2026-09-27-rival-skinned-lock-floor](passes/2026-09-27-rival-skinned-lock-floor.md) — *rival* — `bcab2a4` — `L60` fixed
+- **2026-09-27** — [2026-09-27-rival-pbr-slot-blindspot](passes/2026-09-27-rival-pbr-slot-blindspot.md) — *rival* — `bcab2a4` — `L91` open
+- **2026-09-27** — [2026-09-27-rival-ktx2-ssim-blindspot](passes/2026-09-27-rival-ktx2-ssim-blindspot.md) — *rival* — `bcab2a4` — `L214` open
+- **2026-09-27** — [2026-09-27-canonical-position-hash-collision](passes/2026-09-27-canonical-position-hash-collision.md) — *performance* — `bcab2a4` — `L70` fixed
+- **2026-09-27** — [2026-09-27-archaeologist-pinned-profile-staleness](passes/2026-09-27-archaeologist-pinned-profile-staleness.md) — *archaeologist* — `bcab2a4` — `L100` fixed
+- **2026-09-26** — [2026-09-26-rival-usd-reference-oracle](passes/2026-09-26-rival-usd-reference-oracle.md) — *rival* — `bcab2a4` — `L213` fixed
+- **2026-09-26** — [2026-09-26-rival-normalmap-ssim-blindspot](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) — *rival* — `bcab2a4` — `L211` open, `L212` open
+- **2026-09-26** — [2026-09-26-rival-normal-synthesis](passes/2026-09-26-rival-normal-synthesis.md) — *rival* — `bcab2a4` — `L210` open
+- **2026-09-26** — [2026-09-26-rival-forge-vs-three-extrude](passes/2026-09-26-rival-forge-vs-three-extrude.md) — *rival* — `8b223a6` — `L209` fixed
 - **2026-09-26** — [2026-09-26-info](passes/2026-09-26-info.md) — `5c22f0b, manual, from the maintainer's machine` — `L12` fixed, `L13` fixed, `L14` fixed
 - **2026-09-26** — [2026-09-26-info-l4-mechanized](passes/2026-09-26-info-l4-mechanized.md) — `cdccee8, scheduled, cloud sandbox` — `L4` fixed
+- **2026-09-25** — [2026-09-25-rival-lod-fidelity](passes/2026-09-25-rival-lod-fidelity.md) — *rival* — `8b223a6` — `L37` open
+- **2026-09-25** — [2026-09-25-rival-draco-vs-meshopt](passes/2026-09-25-rival-draco-vs-meshopt.md) — *rival* — `8b223a6` — `L208` open
+- **2026-09-25** — [2026-09-25-mcp-relative-path-cwd](passes/2026-09-25-mcp-relative-path-cwd.md) — *integrator* — `8b223a6` — `L38` fixed, `L39` open
+- **2026-09-24** — [2026-09-24-rival-ssim-oracle](passes/2026-09-24-rival-ssim-oracle.md) — *rival* — `09397cd` — `L36` watching
+- **2026-09-24** — [2026-09-24-rival-gltf-validator](passes/2026-09-24-rival-gltf-validator.md) — *rival* — `09397cd` — `L30` open, `L31` open, `L32` open
+- **2026-09-24** — [2026-09-24-nan-vertex-envelope-crash](passes/2026-09-24-nan-vertex-envelope-crash.md) — *saboteur* — `09397cd` — `L207` fixed
+- **2026-09-24** — [2026-09-24-extrude-json-alpha-leak](passes/2026-09-24-extrude-json-alpha-leak.md) — *newcomer* — `b59f0d2` — `L206` fixed
+- **2026-09-24** — [2026-09-24-companion-hooks-npm-files](passes/2026-09-24-companion-hooks-npm-files.md) — *newcomer-to-new-code* — `b59f0d2` — `L205` fixed
+- **2026-09-23** — [2026-09-23-scaffold-ktx2-type-mismatch](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) — *integrator* — `b59f0d2` — `L203` fixed, `L204` fixed
+- **2026-09-23** — [2026-09-23-roadmap-t7-stale](passes/2026-09-23-roadmap-t7-stale.md) — *archaeologist* — `b59f0d2` — `L202` fixed
 - **2026-09-23** — [2026-09-23-live-check-branch-coupling](passes/2026-09-23-live-check-branch-coupling.md) — *auditor* — `manual, from the maintainer's machine` — `L9` fixed
 - **2026-09-23** — [2026-09-23-gltf-path-traversal](passes/2026-09-23-gltf-path-traversal.md) — *saboteur* — `8495329` — `L10` fixed, `L11` fixed
 - **2026-09-23** — [2026-09-23-companion-reply-id](passes/2026-09-23-companion-reply-id.md) — *newcomer-to-new-code* — `56a5e59 (agent-loop/2026-09-21-bootstrap)` — nothing to fix
+- **2026-09-23** — [2026-09-23-analyze-topology-weld-hash](passes/2026-09-23-analyze-topology-weld-hash.md) — *performance* — `b59f0d2` — `L201` fixed, `L70` open
 - **2026-09-22** — [2026-09-22-pass7-tool-claims](passes/2026-09-22-pass7-tool-claims.md) — *auditor* — `56a5e59 (agent-loop/2026-09-21-bootstrap)` — nothing to fix
 - **2026-09-22** — [2026-09-22-pass6-forge-ship-walkthrough](passes/2026-09-22-pass6-forge-ship-walkthrough.md) — *newcomer* — `56a5e59` — nothing to fix
 - **2026-09-22** — [2026-09-22-pass5-nothing-to-fix](passes/2026-09-22-pass5-nothing-to-fix.md) — *auditor* — `56a5e59` — nothing to fix

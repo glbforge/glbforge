@@ -115,7 +115,7 @@ found live. Restored the fix, rebuilt, reran — both pass. `pnpm probe --
 --no-live`: identical tool count, identical advice/vocab/schema-violation
 counts, latency within this host's normal noise. No `baseline.json` change.
 
-### L12 · `fixed` · a vertex with a `NaN`/`Infinite` component on one axis broke the MCP envelope contract for `inspect` and `diff`
+### L207 · `fixed` · a vertex with a `NaN`/`Infinite` component on one axis broke the MCP envelope contract for `inspect` and `diff`
 
 Measured: `packages/core/src/inspect/extent.ts`'s `sceneExtent()` summed a
 non-finite vertex component into the centroid (`sum[a] += v[a]`)
@@ -144,3 +144,7 @@ confirmed both fail against the unfixed code, the mcp one reproducing the
 live `SyntaxError`. Left `open`, not `fixed`: non-finite vertices are now
 silently dropped from bounds with no diagnostic telling the caller a vertex
 was excluded — a smaller, separate gap noted above, not chased in this pass.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L207`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

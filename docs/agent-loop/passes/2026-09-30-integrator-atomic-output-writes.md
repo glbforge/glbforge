@@ -92,7 +92,7 @@ undeclared/undocumented/schema violations — identical both runs. Latency
 within normal run-to-run noise on this host (optimize_glb p50 2462→2312ms,
 p90 3967→3735ms); no baseline re-freeze needed.
 
-### L15 · `watching` · MCP output writes were plain `writeFile`, so a process killed mid-write left a truncated file at the exact path a caller's existence check treats as complete
+### L220 · `watching` · MCP output writes were plain `writeFile`, so a process killed mid-write left a truncated file at the exact path a caller's existence check treats as complete
 
 Fixed for `packages/mcp` in this pass: every mutating tool's final output
 write now goes through `writeOutAtomic()` (write to a sibling temp file,
@@ -103,3 +103,7 @@ in `packages/cli/src/index.ts`'s dozen `writeFile(out, ...)` call sites and
 I did not touch that package this pass — closing this fully means doing the
 same swap there (or extracting the helper somewhere both packages can
 import from) and would need its own before/after test.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L220`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

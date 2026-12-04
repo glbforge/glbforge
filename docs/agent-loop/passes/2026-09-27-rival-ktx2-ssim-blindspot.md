@@ -135,7 +135,7 @@ p90 5154→4937ms) are host noise on a 6-sample run, not re-frozen.
   way, is a real question this pass did not chase — it would touch
   `verifyRig()`'s frozen calibration and belongs to a pass with LFS access to
   re-measure against, per `CLAUDE.md`.
-- `#53`'s own two findings (its `L15`, `L16`) are its author's to carry,
+- `#53`'s own two findings (its `L211`, `L212`) are its author's to carry,
   untouched here.
 - `L4` (`site/llms.txt` version line) — untouched, a release call.
 - The rotation itself: `rival` is now the most-used role in the whole loop by
@@ -144,7 +144,7 @@ p90 5154→4937ms) are host noise on a 6-sample run, not re-frozen.
   pass fixes — noting it so the next `pnpm ledger` reader sees the real
   shape of the backlog, not just what `main` shows.
 
-### L15 · `open` · `optimize({ textureFormat: 'ktx2' })` never verifies texture fidelity — not just normal maps (`#53`'s finding), every slot, and it triggers on the requested format alone
+### L214 · `open` · `optimize({ textureFormat: 'ktx2' })` never verifies texture fidelity — not just normal maps (`#53`'s finding), every slot, and it triggers on the requested format alone
 
 Measured above: `PerceptualResult.textured` is `false` for every `ktx2`
 build regardless of whether textures are even touched, and an independent
@@ -159,3 +159,7 @@ it as a permanent limitation of the `ktx2` texture path. Any of those
 touches `verifyRig()`'s frozen calibration per `CLAUDE.md` and needs the
 LFS-fixture re-measurement that gates it — a maintainer call, not a
 one-pass fix.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L214`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

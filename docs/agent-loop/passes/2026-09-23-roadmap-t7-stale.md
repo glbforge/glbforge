@@ -24,7 +24,7 @@ normal-map Y-convention heuristic, Meshy auto-rigging passthrough, scaffold
 env presets, and USD composition arcs are all still genuinely undone — no
 new evidence, deferrals confirmed as still right. One item had gone stale:
 
-### L12 · `fixed` · `ROADMAP.md` still listed T7 (companion CLI verb) as open after it was fixed the same day
+### L202 · `fixed` · `ROADMAP.md` still listed T7 (companion CLI verb) as open after it was fixed the same day
 
 `ROADMAP.md`'s "From the first task walk" line bundled four items — T1, T4,
 T5, T7 — as one unchecked box. `docs/agent-tasks/2026-09-22-badge-companion.md`
@@ -41,3 +41,7 @@ would still see "no CLI verb reaches the companion" as outstanding work —
 wrong, and it's an easy trap for a later pass to "fix" something already
 fixed. Split the bundled line: T1/T4/T5 stay as the open box, T7 moved out
 with a pointer to the walk file recording its fix.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L202`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

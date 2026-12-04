@@ -26,7 +26,7 @@ minutes here would have gone fine end to end.
 Reaching for `--json` instead of the summary line — the documented,
 scriptable path an agent would actually use — did not go fine:
 
-### L12 · `fixed` · `extrude --json --matte` serialized the internal per-pixel alpha channel, not a summary
+### L206 · `fixed` · `extrude --json --matte` serialized the internal per-pixel alpha channel, not a summary
 
 `extrude <img> --matte auto --json` on the 512x512 icon produced a 4.8MB
 JSON document — 262,155 keys, `"0": 0, "1": 0, ..., "262143": 0` — where the
@@ -67,3 +67,7 @@ build/install path) or go further into "put it on a landing page" — the
 extrude leg was where the friction was, and chasing scaffold too would have
 overlapped #29's ground. L4 (`site/llms.txt` version line) is untouched, per
 the standing instruction not to re-file it.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L12` → `L206`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

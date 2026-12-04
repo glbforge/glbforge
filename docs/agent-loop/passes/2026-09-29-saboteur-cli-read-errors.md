@@ -109,7 +109,7 @@ verbs, packages 0.8.0) — no CLI verb count changed, only error-path
 wording inside existing commands, so nothing to sync. No `baseline.json`
 change.
 
-### L15 · `fixed` · eight CLI commands leaked a raw, fileless `TypeError` on a malformed `.glb` instead of naming the file and the stage
+### L219 · `fixed` · eight CLI commands leaked a raw, fileless `TypeError` on a malformed `.glb` instead of naming the file and the stage
 
 Measured: `packages/cli/src/index.ts`'s `analyze`, `optimize`, `verify`,
 `align`, `dataset`, `stl`, `usdz`, and `animate` commands all called
@@ -140,3 +140,7 @@ field, so lower priority). Regression test:
 `packages/cli/test/read-errors.test.ts`, six cases against a built
 zero-vertex fixture — confirmed all six fail against the unfixed code and
 pass restored.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L15` → `L219`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*

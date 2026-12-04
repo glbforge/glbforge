@@ -86,7 +86,7 @@ assuming the design holds. It doesn't:
    was asked for is completely absent from the file, and the two warnings
    printed both blame the wrong clip for the wrong reason.
 
-### L200 · `open` · `animate()`'s new clip vanished from a rigged asset's USDZ export, misdiagnosed by two wrong warnings, then correctly diagnosed but still unrepresentable
+### L216 · `open` · `animate()`'s new clip vanished from a rigged asset's USDZ export, misdiagnosed by two wrong warnings, then correctly diagnosed but still unrepresentable
 
 Fixed the misdiagnosis, left the underlying capability gap open — see below.
 
@@ -161,7 +161,7 @@ here touches a fixture the probe or CI can reach). `pnpm docs:check`: in
 step, 28 MCP tools, 21 CLI verbs, packages 0.8.0 (unchanged — no new
 tool/verb, no CLAUDE.md claim affected).
 
-## Left open, besides L200's remaining half
+## Left open, besides L216's remaining half
 
 - The rotation-visibility gap (unmerged PRs stall `pnpm ledger`'s view of
   "recently used") — restated in prose only, per the standing choice this
@@ -172,3 +172,7 @@ tool/verb, no CLAUDE.md claim affected).
   eventual merge will need the renumbering pass `#43`'s `L39` already
   flagged.
 - `L4` (`site/llms.txt` version line) — untouched, a release call.
+
+---
+
+*Renumbered when this pass was merged (2026-12-03): `L200` → `L216`. The ids it was filed under had also been claimed by other passes open at the same time, and the ledger keeps one row per id. Mentions of other passes' ids in the text above are left as written.*
