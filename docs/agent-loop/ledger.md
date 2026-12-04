@@ -12,12 +12,13 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**20 open** · 33 closed · 49 passes
+**21 open** · 34 closed · 50 passes
 
 ## Open
 
 | id | state | finding | first seen | last touched |
 |---|---|---|---|---|
+| `L16` | open | `glbforge scaffold` still has no typed, destructured per-node access — the comment names the gap, it doesn't close it | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
 | `L30` | open | `analyze_glb` and `inspect` disagree about whether a spec-invalid primitive has any geometry at all — and `analyze` scores it 95/100 "passed" | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L31` | open | GLBForge gives no diagnostic for genuine glTF spec violations the reference validator rejects outright (bad accessor bounds, non-unit normals, out-of-range indices) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L32` | open | the ledger's "next free id" is unreliable across concurrent unmerged passes — seven of seven open PRs collided on `L12` | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
@@ -57,6 +58,7 @@ mention wins, and this index is regenerated from all of them.
 | `L12` | fixed | the Forge section still told visitors the forge only eats flat artwork | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L13` | fixed | USDZ export card omitted node animation, next to a card promising it | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L14` | fixed | `glbforge companion --hooks` existed only in the CHANGELOG | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
+| `L15` | fixed | `glbforge scaffold`'s emitted viewer named none of the asset's mesh nodes, so hooking up one part needed a separate `inspect` call the tool never suggested | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
 | `L38` | fixed | a relative `path` misses silently against the MCP server's own cwd, and the error didn't say so | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
 | `L60` | fixed | `optimize()`'s explicit triangle target can silently miss by 10x on skinned meshes | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) |
 | `L70` | fixed | `canonicalByPosition` (normals.ts) had the same low-bit-masking hash weakness `#30` found and fixed in `analyze/geometry.ts` | [2026-09-23](passes/2026-09-23-analyze-topology-weld-hash.md) | [2026-09-27](passes/2026-09-27-canonical-position-hash-collision.md) |
@@ -91,7 +93,7 @@ Least recently used first. A pass takes the top one — see
 | newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
 | saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
-| rival | 19 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| rival | 20 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
@@ -116,6 +118,7 @@ Least recently used first. A pass takes the top one — see
 - **2026-09-27** — [2026-09-27-canonical-position-hash-collision](passes/2026-09-27-canonical-position-hash-collision.md) — *performance* — `bcab2a4` — `L70` fixed
 - **2026-09-27** — [2026-09-27-archaeologist-pinned-profile-staleness](passes/2026-09-27-archaeologist-pinned-profile-staleness.md) — *archaeologist* — `bcab2a4` — `L100` fixed
 - **2026-09-26** — [2026-09-26-rival-usd-reference-oracle](passes/2026-09-26-rival-usd-reference-oracle.md) — *rival* — `bcab2a4` — `L213` fixed
+- **2026-09-26** — [2026-09-26-rival-scaffold-node-names](passes/2026-09-26-rival-scaffold-node-names.md) — *rival* — `8b223a6` — `L15` fixed, `L16` open
 - **2026-09-26** — [2026-09-26-rival-normalmap-ssim-blindspot](passes/2026-09-26-rival-normalmap-ssim-blindspot.md) — *rival* — `bcab2a4` — `L211` open, `L212` open
 - **2026-09-26** — [2026-09-26-rival-normal-synthesis](passes/2026-09-26-rival-normal-synthesis.md) — *rival* — `bcab2a4` — `L210` open
 - **2026-09-26** — [2026-09-26-rival-forge-vs-three-extrude](passes/2026-09-26-rival-forge-vs-three-extrude.md) — *rival* — `8b223a6` — `L209` fixed
