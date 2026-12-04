@@ -12,7 +12,7 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**23 open** · 35 closed · 51 passes
+**23 open** · 38 closed · 52 passes
 
 ## Open
 
@@ -81,6 +81,9 @@ mention wins, and this index is regenerated from all of them.
 | `L218` | fixed | nothing checked GLBForge's shipped bytes against the official glTF spec validator; the one fixture that would have failed had a silent `JOINTS_0`/`WEIGHTS_0` spec-hygiene bug of its own | [2026-09-29](passes/2026-09-29-rival-gltf-validator-oracle.md) | [2026-09-29](passes/2026-09-29-rival-gltf-validator-oracle.md) |
 | `L219` | fixed | eight CLI commands leaked a raw, fileless `TypeError` on a malformed `.glb` instead of naming the file and the stage | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | `L222` | fixed | `export_stl`'s watertight verdict missed non-manifold seams between a layered/pillowed forge extrusion's separate layer meshes | [2026-09-30](passes/2026-09-30-rival-stl-watertight-seam.md) | [2026-09-30](passes/2026-09-30-rival-stl-watertight-seam.md) |
+| `L225` | fixed | `basisu`'s KTX2 output was actually its native `.basis` format, mislabeled — missing `-ktx2` flag | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
+| `L226` | fixed | `analyze()` silently read KTX2 textures as undecodable when the Document never passed through NodeIO/WebIO | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
+| `L227` | fixed | `estimateVram` priced every KTX2 texture at UASTC's bit rate, overstating ETC1S color maps by ~2x | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
 
 ## Roles
 
@@ -96,7 +99,7 @@ Least recently used first. A pass takes the top one — see
 | newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
 | saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
-| rival | 21 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| rival | 22 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
@@ -107,6 +110,7 @@ Least recently used first. A pass takes the top one — see
 - **2026-09-29** — [2026-09-29-saboteur-cli-read-errors](passes/2026-09-29-saboteur-cli-read-errors.md) — *saboteur* — `289eacd` — `L219` fixed
 - **2026-09-29** — [2026-09-29-rival-gltf-validator-oracle](passes/2026-09-29-rival-gltf-validator-oracle.md) — *rival* — `289eacd` — `L218` fixed
 - **2026-09-29** — [2026-09-29-rival-companion-ktx2-loader](passes/2026-09-29-rival-companion-ktx2-loader.md) — *rival* — `289eacd` — `L217` fixed
+- **2026-09-29** — [2026-09-29-rival-basisu-ktx2-format](passes/2026-09-29-rival-basisu-ktx2-format.md) — *rival* — `289eacd` — `L225` fixed, `L226` fixed, `L227` fixed
 - **2026-09-29** — [2026-09-29-newcomer-to-new-code-animate-skinned-usdz](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) — *newcomer-to-new-code* — `289eacd` — `L216` open
 - **2026-09-28** — [2026-09-28-rival-transmission-draw-cost](passes/2026-09-28-rival-transmission-draw-cost.md) — *rival* — `289eacd` — `L120` open
 - **2026-09-28** — [2026-09-28-rival-backlog-saturated](passes/2026-09-28-rival-backlog-saturated.md) — *rival* — `289eacd` — nothing to fix
