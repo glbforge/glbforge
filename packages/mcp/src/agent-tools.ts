@@ -7,7 +7,6 @@
  */
 import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
-import { writeFile } from 'node:fs/promises';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import {
@@ -16,7 +15,7 @@ import {
   type Diagnostic, type LoadedScene, type RawView, type RenderCamera, type SceneIR, type PerformanceProfile,
 } from '@glbforge/core';
 import { note, noteAll, plural, reply, severityTail, withContext } from './envelope.js';
-import { prepareOut } from './outputs.js';
+import { prepareOut, writeOutAtomic } from './outputs.js';
 import { renderContactSheet, renderGif, type Preview } from './preview.js';
 import { envelopeShape, ExpectationSchema, ToolDataSchemas, type ToolName } from './schemas.js';
 
@@ -81,13 +80,14 @@ export function registerAgentTools(server: McpServer): void {
       'Call this after EVERY edit to a mesh — each bpy script, boolean, join, export — before deciding what to do next. ' +
       'In one sub-second call it answers what is easy to get wrong blind: is it one connected shell or several floating pieces; is it a closed solid (watertight) ' +
       'or are there holes / overlapping faces; how big it is in real metres; which way is up; where the origin sits (base centre, centre, or floating off the object); ' +
-      'whether node transforms are applied or mirrored. Read `summary` first. Every finding names a versioned rule (e.g. topo/open-edges from core-geometry@1), ' +
+      'whether node transforms are applied or mirrored; whether the asset moves on its own (clip count, how many actually change a value, total duration) — ' +
+      'so a call right after `animate` or a rig edit shows the clip landed, not just a node count. Read `summary` first. Every finding names a versioned rule (e.g. topo/open-edges from core-geometry@1), ' +
       'says whether it was measured, and carries a likely cause with its confidence plus a concrete fix; the same findings appear in errors[] with alias codes. ' +
       '`front` is always unknown (no honest heuristic exists) unless you declare it. Pass `expect` with what you meant to make ' +
       '("chair, Z-up, meters, single-shell, 0.4-1.2m tall, front -Y, watertight, origin base") and it is checked as a contract: shell count, watertight, size range, origin ' +
       'are measured and fail as errors; a bare category gives a plausibility warning from a size table with a confidence. profile decides severities: authoring (default: topology problems are warnings, ' +
       'because they are most likely the last edit\'s doing) or a web budget such as mobile-hero (topology is informational). ' +
-      'For per-mesh detail behind a finding use inspect_geometry; for materials, animation and budgets use inspect_all.',
+      'For per-mesh detail behind a finding use inspect_geometry; for skeletons, blend shapes and root motion use inspect_animation; for materials and budgets use inspect_all.',
     inputSchema: {
       path: PATH,
       expect: z.union([z.string(), ExpectationSchema]).optional().describe('What you meant to make, free text ("chair, Z-up, single-shell, 0.4-1.2m tall, front -Y") or structured. Adds the intent@1 pack; unparsed tokens are reported'),
@@ -278,7 +278,7 @@ export function registerAgentTools(server: McpServer): void {
     const r = await renderIR(ir, { cameras, size, time: t, animation, textures });
     const columns = view === 'turntable' ? Math.min(4, angles) : 1;
     const sheet = await renderContactSheet(r.views, r.views.map((v) => (t !== undefined ? `${v.name} @${t.toFixed(2)}s` : v.name)), columns);
-    if (out) await writeFile(out, sheet.png);
+    if (out) await writeOutAtomic(out, sheet.png);
     return reply({
       path, view, camera: cameraOf(r.views[0]), cameras: r.views.map((v) => ({ name: v.name, camera: cameraOf(v) })),
       size, width: sheet.width, height: sheet.height, columns, frame: t ?? null, triangles: r.triangles, ...(out ? { out } : {}),
@@ -332,11 +332,11 @@ export function registerAgentTools(server: McpServer): void {
     }
     const labels = list.map((f) => `f${f.frame} @${f.time_seconds.toFixed(2)}s`);
     const sheet = await renderContactSheet(views, labels, columns);
-    if (out) await writeFile(out, sheet.png);
+    if (out) await writeOutAtomic(out, sheet.png);
     let clip_file: string | null = null;
     if (include_clip) {
       clip_file = (out ?? path).replace(/\.[^.]+$/, '') + '.strip.gif';
-      try { await writeFile(clip_file, await renderGif(views, Math.round(1000 / Math.max(1, Math.min(rate, 12))))); }
+      try { await writeOutAtomic(clip_file, await renderGif(views, Math.round(1000 / Math.max(1, Math.min(rate, 12))))); }
       catch (err) { clip_file = null; note(diag('CLIP_FORMAT_UNSUPPORTED', '', `GIF encoding failed: ${err instanceof Error ? err.message : String(err)}`)); }
       note(diag('CLIP_FORMAT_UNSUPPORTED', '', 'Only animated GIF can be written with this stack (no mp4 encoder); assemble the frames with ffmpeg if you need video.'));
     }
