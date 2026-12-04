@@ -25,6 +25,7 @@
     "@types/earcut": "^3.0.0",
     "@types/node": "^22.20.1",
     "gltf-validator": "^2.0.0-dev.3.10",
+    "manifold-3d": "^3.5.1",
     "ssim.js": "4.0.1",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"

@@ -12,7 +12,7 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**21 open** · 34 closed · 50 passes
+**23 open** · 35 closed · 51 passes
 
 ## Open
 
@@ -22,6 +22,8 @@ mention wins, and this index is regenerated from all of them.
 | `L30` | open | `analyze_glb` and `inspect` disagree about whether a spec-invalid primitive has any geometry at all — and `analyze` scores it 95/100 "passed" | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L31` | open | GLBForge gives no diagnostic for genuine glTF spec violations the reference validator rejects outright (bad accessor bounds, non-unit normals, out-of-range indices) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L32` | open | the ledger's "next free id" is unreliable across concurrent unmerged passes — seven of seven open PRs collided on `L12` | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
+| `L34` | open | `extrude/build.ts`'s beveled rim can self-intersect at a deeply concave silhouette corner; the edge-based watertight check cannot see it | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) |
+| `L35` | open | GLBForge's edge-count "not watertight" disagrees with an independent oracle on `site/models/cat.glb`'s STL export — the opposite mistake from `L34` | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) |
 | `L36` | watching | GLBForge's SSIM diverges from the Wang et al. reference implementation by up to 0.019, on synthetic full-coverage extremes only | [2026-09-24](passes/2026-09-24-rival-ssim-oracle.md) | [2026-09-24](passes/2026-09-24-rival-ssim-oracle.md) |
 | `L37` | open | `buildLod`'s cluster-fallback path (grid clustering, used specifically on the forge's own non-manifold stacked-layer output) loses 2-4x on geometric fidelity to a rival simplifier at matched triangle budgets, and nothing records this happened | [2026-09-25](passes/2026-09-25-rival-lod-fidelity.md) | [2026-09-25](passes/2026-09-25-rival-lod-fidelity.md) |
 | `L39` | open | finding ids collide silently across concurrently-branched passes (`L12` claimed by 7 open PRs, `L13` by 2) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
@@ -59,6 +61,7 @@ mention wins, and this index is regenerated from all of them.
 | `L13` | fixed | USDZ export card omitted node animation, next to a card promising it | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L14` | fixed | `glbforge companion --hooks` existed only in the CHANGELOG | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L15` | fixed | `glbforge scaffold`'s emitted viewer named none of the asset's mesh nodes, so hooking up one part needed a separate `inspect` call the tool never suggested | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
+| `L33` | fixed | `export_stl`/`detectGenerator`/README/`llms.txt` promised glbforge-extruded assets are "watertight by construction" unconditionally, including for beveled rims — the one case the mechanism they cite cannot fully guarantee | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) |
 | `L38` | fixed | a relative `path` misses silently against the MCP server's own cwd, and the error didn't say so | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
 | `L60` | fixed | `optimize()`'s explicit triangle target can silently miss by 10x on skinned meshes | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) |
 | `L70` | fixed | `canonicalByPosition` (normals.ts) had the same low-bit-masking hash weakness `#30` found and fixed in `analyze/geometry.ts` | [2026-09-23](passes/2026-09-23-analyze-topology-weld-hash.md) | [2026-09-27](passes/2026-09-27-canonical-position-hash-collision.md) |
@@ -93,7 +96,7 @@ Least recently used first. A pass takes the top one — see
 | newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
 | saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
-| rival | 20 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| rival | 21 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
@@ -128,6 +131,7 @@ Least recently used first. A pass takes the top one — see
 - **2026-09-25** — [2026-09-25-rival-draco-vs-meshopt](passes/2026-09-25-rival-draco-vs-meshopt.md) — *rival* — `8b223a6` — `L208` open
 - **2026-09-25** — [2026-09-25-mcp-relative-path-cwd](passes/2026-09-25-mcp-relative-path-cwd.md) — *integrator* — `8b223a6` — `L38` fixed, `L39` open
 - **2026-09-24** — [2026-09-24-rival-ssim-oracle](passes/2026-09-24-rival-ssim-oracle.md) — *rival* — `09397cd` — `L36` watching
+- **2026-09-24** — [2026-09-24-rival-manifold-oracle](passes/2026-09-24-rival-manifold-oracle.md) — *rival* — `09397cd` — `L33` fixed, `L34` open, `L35` open
 - **2026-09-24** — [2026-09-24-rival-gltf-validator](passes/2026-09-24-rival-gltf-validator.md) — *rival* — `09397cd` — `L30` open, `L31` open, `L32` open
 - **2026-09-24** — [2026-09-24-nan-vertex-envelope-crash](passes/2026-09-24-nan-vertex-envelope-crash.md) — *saboteur* — `09397cd` — `L207` fixed
 - **2026-09-24** — [2026-09-24-extrude-json-alpha-leak](passes/2026-09-24-extrude-json-alpha-leak.md) — *newcomer* — `b59f0d2` — `L206` fixed
