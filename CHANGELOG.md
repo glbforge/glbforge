@@ -248,6 +248,13 @@ packages release together from this version: `@glbforge/companion` is new.
   `textureFormat: 'ktx2'` the textures are not decoded for the comparison, so
   the finding now reads "Geometry/shading SSIM … texture-encode quality was
   not measured" instead of "no visible loss by measurement".
+- **The GPU-memory estimate prices KTX2 colour maps and normal maps
+  separately.** `ktx2Compress` encodes colour maps as ETC1S and normal maps as
+  UASTC, which transcode to roughly 4 and 8 bits per pixel, but `estimateVram`
+  charged every KTX2 texture at the UASTC rate — overstating colour maps
+  about twofold. A KTX2 asset's `textureVramTotal` is lower than 0.8.0
+  reported for the same file, so it can pass a GPU-memory cap it used to
+  miss. No cap or profile version moved.
 - **`extrude` and `extrude_image` state their resolution ceiling.** SVG is
   rasterized at 300 dpi before tracing, but a PNG/JPEG/WebP traces at its own
   pixel size, so a curved silhouette under ~500 px across facets measurably;
@@ -401,6 +408,19 @@ packages release together from this version: `@glbforge/companion` is new.
   now claims only motion between its own joints, and when a clip moves an
   ancestor of a skinned mesh the export says plainly that UsdSkel has no
   placement transform to carry it.
+- **With `basisu` as the encoder, `--ktx2` wrote a file that was not KTX2.**
+  `basisu` writes its native `.basis` container unless it is passed `-ktx2`,
+  whatever extension the output path has, so the bytes failed the KTX2
+  identifier check that three.js's `KTX2Loader`, Babylon and model-viewer all
+  make — despite `image/ktx2` and `KHR_texture_basisu` being set correctly.
+  The flag is passed now. The one test covering this had been skipping
+  wherever no encoder was installed. The `toktx` path is unchanged.
+- **`analyze()` called a texture it had just encoded to KTX2 undecodable.**
+  Reading KTX2 dimensions depends on `KHRTextureBasisu.register()`, which
+  normally runs as a side effect of reading a file through `NodeIO` /
+  `WebIO`. A document compressed in memory and analyzed straight after never
+  triggered it, so the report showed no dimensions and 0 GPU memory.
+  `ktx2Compress` registers it itself.
 - **`export_stl` could call a part watertight when the geometry it wrote was
   not.** Watertightness was measured per source mesh, so the seam between two
   layer meshes of a layered or pillowed extrusion never counted. It is
