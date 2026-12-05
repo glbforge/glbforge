@@ -21,6 +21,22 @@ import { analyzeGeometry, sceneDrawCalls, sceneTriangles } from './analyze/geome
 import { isDeforming, simplifyDeformingPrimitive } from './skinning.js';
 
 /**
+ * `optimize()` compresses geometry with EXT_meshopt_compression by default
+ * (`compress: false` to opt out). Neither <model-viewer> nor a plain
+ * three.js GLTFLoader decode that extension out of the box — both throw
+ * "setMeshoptDecoder must be called before loading compressed files" and
+ * never render the asset unless the host page wires a decoder in first.
+ * Surfaced from the CLI and MCP tool output so an agent sees it before it
+ * ships a file that silently fails to load in its own stated target.
+ */
+export const MESHOPT_DECODER_HINT =
+  'Compressed with EXT_meshopt_compression: <model-viewer> and plain three.js need a decoder wired in before ' +
+  'this will load, or GLTFLoader throws "setMeshoptDecoder must be called". <model-viewer>: ' +
+  "ModelViewerElement.meshoptDecoderLocation = 'https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.js'. " +
+  "three.js: import { MeshoptDecoder } from 'meshoptimizer'; gltfLoader.setMeshoptDecoder(MeshoptDecoder). " +
+  'Pass compress:false to skip compression instead.';
+
+/**
  * Environment-specific texture recompressor. Given the encoded source image
  * and its material slots, return re-encoded bytes (resized to maxSize) or
  * null to leave the texture untouched. Node's default uses sharp; browsers
@@ -37,7 +53,7 @@ export interface OptimizeOptions {
   targetTriangles?: number;
   /** Skip texture resize/re-encode (geometry-only pass). */
   textures?: boolean;
-  /** 'webp' (default, smallest file) or 'ktx2' (GPU-resident, ~8x less VRAM). */
+  /** 'webp' (default, smallest file) or 'ktx2' (GPU-resident, ~4-8x less VRAM). */
   textureFormat?: 'webp' | 'ktx2';
   /** Custom texture recompressor (browser environments). Overrides the
    *  sharp-based default; ignored when textureFormat is 'ktx2'. */
@@ -72,9 +88,13 @@ export interface OptimizeSummary {
    * Which constraint decided where simplification stopped. 'budget' — the
    * triangle target was reached. 'fidelity' — going further would have
    * dropped below the profile's SSIM floor, so the asset stays over budget
-   * on purpose. null — no simplification was needed, or it ran out of rungs.
+   * on purpose. 'locked' — a skinned/morphing primitive's joint-boundary
+   * vertex locks set a floor the error ladder cannot cross at any tolerance
+   * (see `simplifyDeformingPrimitive`'s `lockedVertices`); the asset stays
+   * over the requested target because collapsing further would shear the
+   * rig. null — no simplification was needed.
    */
-  boundBy: 'budget' | 'fidelity' | null;
+  boundBy: 'budget' | 'fidelity' | 'locked' | null;
   /**
    * Which stage spent the fidelity when the floor was missed: 'geometry'
    * (simplification), or 'textures' (the re-encode — geometry was still above
@@ -289,8 +309,9 @@ export async function optimize(
   let degenerateDropped = 0;
   let lastRung: GeometrySnapshot | null = null;
   let rungsApplied = 0;
-  let boundBy: 'budget' | 'fidelity' | null = null;
+  let boundBy: 'budget' | 'fidelity' | 'locked' | null = null;
   let geometrySsimMin: number | null = null;
+  let lockedVertices = 0;
   await MeshoptSimplifier.ready;
   for (const error of LADDER) {
     const current = countTriangles(doc);
@@ -302,6 +323,7 @@ export async function optimize(
     rungsApplied++;
     const ratio = target / current;
     deformingPrims = 0;
+    lockedVertices = 0;
     for (const mesh of doc.getRoot().listMeshes()) {
       for (const prim of mesh.listPrimitives()) {
         const mode = prim.getMode();
@@ -310,8 +332,9 @@ export async function optimize(
         if (isDeforming(prim)) {
           // Skinned / morphing: attribute-aware simplification that keeps
           // joint boundaries and remaps every target with the same plan.
-          await simplifyDeformingPrimitive(prim, { ratio, error });
+          const result = await simplifyDeformingPrimitive(prim, { ratio, error });
           deformingPrims++;
+          lockedVertices += result.lockedVertices;
         } else {
           simplifyPrimitive(prim, { simplifier: MeshoptSimplifier, ratio, error });
         }
@@ -369,7 +392,34 @@ export async function optimize(
     }
   }
   lastRung = null;
-  if (boundBy === null && countTriangles(doc) <= target) boundBy = 'budget';
+  {
+    const finalTriangles = countTriangles(doc);
+    if (boundBy === null && finalTriangles <= target) {
+      boundBy = 'budget';
+    } else if (
+      boundBy === null &&
+      rungsApplied === LADDER.length &&
+      deformingPrims > 0 &&
+      lockedVertices > 0
+    ) {
+      // The ladder ran every rung up to its loosest error tolerance and
+      // still landed over target with joint-boundary vertices locked in the
+      // final rung (locked so a collapse can't shear the rig — see
+      // simplifyDeformingPrimitive). Looser error tolerance alone can't cross
+      // that floor. Silence here reads as success (the asset can sit well
+      // inside the profile's own triangle budget) while missing the triangle
+      // count the caller actually asked for.
+      boundBy = 'locked';
+      steps.push(
+        `stopped short of target: ${finalTriangles.toLocaleString()} vs ${target.toLocaleString()} triangles ` +
+        `— ${lockedVertices.toLocaleString()} joint-boundary vertices are locked to protect the rig and can't be collapsed further`,
+      );
+      log(
+        `bone-aware simplify stopped short: ${finalTriangles.toLocaleString()} vs requested ${target.toLocaleString()} ` +
+        `triangles — joint-boundary vertex locks set a floor the error ladder can't cross`,
+      );
+    }
+  }
 
   if (addedNormals) steps.push('smooth-normals');
 
@@ -490,7 +540,7 @@ export async function optimize(
   await doc.transform(prune());
 
   if (opts.compress !== false) {
-    await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high' }));
     steps.push('meshopt');
     // meshopt quantizes positions/UVs/normals to int16/uint16, and
     // quantization merges values that were distinct in float space: about

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://glbforge.dev/schemas/0.8.0/extrude_image.output.json",
+  "$id": "https://glbforge.dev/schemas/0.9.0/extrude_image.output.json",
   "title": "extrude_image.output",
   "description": "Response envelope of the extrude_image tool.",
   "type": "object",
@@ -127,6 +127,7 @@
               "PRIM_COUNT_BUDGET_EXCEEDED",
               "SCENE_DEPTH_BUDGET_EXCEEDED",
               "INSTANCING_CANDIDATE",
+              "TRANSMISSION_DRAW_COST_UNCOUNTED",
               "FIDELITY_BELOW_FLOOR",
               "FIDELITY_MEASURED",
               "LOD_TARGET_MISSED",

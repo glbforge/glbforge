@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { extrudeImage, getProfile, optimize, toUsdz } from '../src/index.js';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createNodeIO } from '../src/io.js';
+import { animate, extrudeImage, getProfile, optimize, toUsdz } from '../src/index.js';
 import { Document } from '@gltf-transform/core';
 import { readFloat } from '../src/accessors.js';
 import { mul } from '../src/usd-skel.js';
@@ -80,9 +82,10 @@ describe('USDZ export', () => {
     expect(a.warnings).toEqual([]);
   }, 60_000);
 
-  it('matches Pixar USD\'s reading of the usda twin exactly (oracle; needs GLBFORGE_PXR_PYTHON)', async () => {
-    const python = process.env.GLBFORGE_PXR_PYTHON;
-    if (!python) return; // pip install usd-core, then GLBFORGE_PXR_PYTHON=/path/to/python
+  // skipIf, not an early return: a spec that returns reports PASSED while
+  // having verified nothing, which is exactly how the oracle stayed dark.
+  it.skipIf(!process.env.GLBFORGE_PXR_PYTHON)('matches Pixar USD\'s reading of the usda twin exactly (oracle; needs GLBFORGE_PXR_PYTHON)', async () => {
+    const python = process.env.GLBFORGE_PXR_PYTHON!; // pip install usd-core, then GLBFORGE_PXR_PYTHON=/path/to/python
     const { doc } = await extrudeImage(await ringPng(), { pillow: 0.03, preset: 'enamel', layers: 2 });
     await optimize(doc, { profile: getProfile('mobile-hero'), targetTriangles: 2000, verify: false });
     const dir = await mkdtemp(join(tmpdir(), 'glbforge-usd-'));
@@ -103,6 +106,45 @@ describe('USDZ export', () => {
       await rm(dir, { recursive: true, force: true });
     }
   }, 120_000);
+
+  it.each(['plush.glb', 'cat.glb', 'neon.glb'])(
+    "%s: toUsdz()'s own reported summary matches Pixar USD's independent count (oracle; needs GLBFORGE_PXR_PYTHON)",
+    async (fixture) => {
+      const python = process.env.GLBFORGE_PXR_PYTHON;
+      if (!python) return; // pip install usd-core, then GLBFORGE_PXR_PYTHON=/path/to/python
+      // Every other oracle test here builds a small hand-made document. This one
+      // runs a real production asset (glbforge.dev's own showcase models, already
+      // multi-mesh/multi-material, cat.glb also multi-texture) through the actual
+      // export path, so a bug that only shows up at real-asset shape or scale — not
+      // in a synthetic fixture — has a chance to surface.
+      const io = await createNodeIO();
+      const path = join(dirname(fileURLToPath(import.meta.url)), '../../../site/models', fixture);
+      const doc = await io.read(path);
+      const dir = await mkdtemp(join(tmpdir(), 'glbforge-usd-summary-'));
+      try {
+        const result = await toUsdz(doc);
+        expect(result.warnings).toEqual([]);
+        await writeFile(join(dir, 'model.usdz'), result.usdz);
+        let out = '';
+        try {
+          out = execFileSync(python, [new URL('./usd-summary-oracle.py', import.meta.url).pathname, join(dir, 'model.usdz')], { encoding: 'utf8' });
+        } catch (err) {
+          const e = err as { stdout?: string; stderr?: string };
+          throw new Error(`usd-summary-oracle failed:\n${e.stdout ?? ''}\n${(e.stderr ?? '').split('\n').slice(-6).join('\n')}`);
+        }
+        const pxr = JSON.parse(out) as { meshes: number; triangles: number; materials: number; textures: number };
+        expect(pxr).toEqual({
+          meshes: result.meshes,
+          triangles: result.triangles,
+          materials: result.materials,
+          textures: result.textures,
+        });
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    60_000,
+  );
 
   it('rejects KTX2 textures with guidance and exports skins as a SkelRoot', async () => {
     const { doc } = await extrudeImage(await ringPng(), { texture: false });
@@ -183,5 +225,35 @@ describe('cloned skins share one Skeleton', () => {
 
     const { skeletons } = await usdaOf(doc);
     expect(skeletons).toBe(2);
+  });
+});
+
+describe('animate() on an already-rigged asset, through toUsdz', () => {
+  // makeRiggedCylinder ships its own "bend" clip, which rotates the `upper`
+  // joint — a node animate() never touches, but one that IS an ancestor of
+  // `upper` once animate() inserts its pivot above the whole scene. Both facts
+  // matter: the skeleton's own clip-selection must not mistake the pivot's
+  // clip for a joint clip, and the node-clip path must not mistake the joint
+  // clip for a plain node clip either — each is the other's decoy.
+
+  it('does not misclassify the pivot clip as also driving the skeleton', async () => {
+    const doc = makeRiggedCylinder();
+    animate(doc, { preset: 'bob', duration: 1, fps: 10 });
+    const { usdz, warnings } = await toUsdz(doc, { format: 'usda' });
+    expect(warnings.join(' ')).not.toMatch(/drive this skeleton/);
+    // "bend" is still the one and only clip UsdSkel carries for the rig.
+    const text = Buffer.from(usdz).toString('utf8');
+    expect(text.match(/def SkelAnimation/g)).toHaveLength(1);
+  });
+
+  it('says plainly that a skinned mesh cannot carry the pivot clip, instead of staying silent', async () => {
+    const doc = makeRiggedCylinder();
+    const result = animate(doc, { preset: 'bob', duration: 1, fps: 10 });
+    expect(result.channels).toBeGreaterThan(0); // the clip really was baked onto the pivot
+    const { warnings } = await toUsdz(doc, { format: 'usda' });
+    const w = warnings.find((m) => m.includes('bob'));
+    expect(w).toBeDefined();
+    expect(w).toMatch(/skinned mesh/);
+    expect(w).toMatch(/not reflected/);
   });
 });
