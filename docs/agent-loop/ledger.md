@@ -12,13 +12,14 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**23 open** · 38 closed · 52 passes
+**24 open** · 39 closed · 53 passes
 
 ## Open
 
 | id | state | finding | first seen | last touched |
 |---|---|---|---|---|
 | `L16` | open | `glbforge scaffold` still has no typed, destructured per-node access — the comment names the gap, it doesn't close it | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
+| `L19` | open | `maxMaterials` is checked and shown (✗) in the CLI's budget table but never enforced — `passed`/`score`/exit code ignore it | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) |
 | `L30` | open | `analyze_glb` and `inspect` disagree about whether a spec-invalid primitive has any geometry at all — and `analyze` scores it 95/100 "passed" | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L31` | open | GLBForge gives no diagnostic for genuine glTF spec violations the reference validator rejects outright (bad accessor bounds, non-unit normals, out-of-range indices) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
 | `L32` | open | the ledger's "next free id" is unreliable across concurrent unmerged passes — seven of seven open PRs collided on `L12` | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) | [2026-09-24](passes/2026-09-24-rival-gltf-validator.md) |
@@ -61,6 +62,7 @@ mention wins, and this index is regenerated from all of them.
 | `L13` | fixed | USDZ export card omitted node animation, next to a card promising it | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L14` | fixed | `glbforge companion --hooks` existed only in the CHANGELOG | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L15` | fixed | `glbforge scaffold`'s emitted viewer named none of the asset's mesh nodes, so hooking up one part needed a separate `inspect` call the tool never suggested | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
+| `L18` | fixed | `optimize()`'s meshopt compression used `EncoderMethod.QUANTIZE` where `gltfpack` and gltf-transform's own CLI default to the smaller `FILTER` method, losing 12-34% raw bytes for free | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) |
 | `L33` | fixed | `export_stl`/`detectGenerator`/README/`llms.txt` promised glbforge-extruded assets are "watertight by construction" unconditionally, including for beveled rims — the one case the mechanism they cite cannot fully guarantee | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) |
 | `L38` | fixed | a relative `path` misses silently against the MCP server's own cwd, and the error didn't say so | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
 | `L60` | fixed | `optimize()`'s explicit triangle target can silently miss by 10x on skinned meshes | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) |
@@ -99,7 +101,7 @@ Least recently used first. A pass takes the top one — see
 | newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
 | saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
-| rival | 22 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| rival | 23 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
@@ -108,6 +110,7 @@ Least recently used first. A pass takes the top one — see
 - **2026-09-30** — [2026-09-30-rival-normal-synthesis-byte-cost](passes/2026-09-30-rival-normal-synthesis-byte-cost.md) — *rival* — `289eacd` — `L221` open
 - **2026-09-30** — [2026-09-30-integrator-atomic-output-writes](passes/2026-09-30-integrator-atomic-output-writes.md) — *integrator* — `289eacd` — `L220` watching
 - **2026-09-29** — [2026-09-29-saboteur-cli-read-errors](passes/2026-09-29-saboteur-cli-read-errors.md) — *saboteur* — `289eacd` — `L219` fixed
+- **2026-09-29** — [2026-09-29-rival-meshopt-quantize-vs-filter](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) — *rival* — `289eacd` — `L18` fixed, `L19` open
 - **2026-09-29** — [2026-09-29-rival-gltf-validator-oracle](passes/2026-09-29-rival-gltf-validator-oracle.md) — *rival* — `289eacd` — `L218` fixed
 - **2026-09-29** — [2026-09-29-rival-companion-ktx2-loader](passes/2026-09-29-rival-companion-ktx2-loader.md) — *rival* — `289eacd` — `L217` fixed
 - **2026-09-29** — [2026-09-29-rival-basisu-ktx2-format](passes/2026-09-29-rival-basisu-ktx2-format.md) — *rival* — `289eacd` — `L225` fixed, `L226` fixed, `L227` fixed

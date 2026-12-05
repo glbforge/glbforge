@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **`optimize` compresses geometry harder.** Meshopt compression moves from
+  gltf-transform's `medium` level (plain quantization) to `high` (filtered —
+  octahedral normals — which is what gltf-transform's own CLI and `gltfpack
+  -cc` use). On the two Meshy fixtures, at unchanged triangle counts, the
+  optimized file goes 952,880 → 648,644 bytes (−32%) and 3,429,356 →
+  2,525,976 bytes (−26%). Fidelity measured on the written file against the
+  source is unchanged — weakest-view SSIM 0.9796 → 0.9795 and 0.961 → 0.961
+  — and the report card is identical. The output needs the same
+  `EXT_meshopt_compression` decoder as before. Every optimized file's bytes
+  change, so a pinned `sha256` of an earlier output will not match.
+
 ## 0.9.0 — 2026-12-04 — measurements that mean what they say, motion, and a subject lift
 
 Upgrade if you run the CLI or the MCP server on files you did not author:
