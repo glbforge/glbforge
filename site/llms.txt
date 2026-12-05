@@ -11,9 +11,11 @@
 > USDZ). TypeScript monorepo (MIT): a CLI, a local + in-browser Studio, a
 > 28-tool MCP server, and a GitHub Action.
 
-Key facts (September 2026, in step with the repository's main branch — the
-0.9.0 line; `npm view glbforge version` says what is published. This file is
-updated with the code: anything not listed here is not shipped):
+Key facts (December 2026, in step with the repository's main branch — the
+0.9.0 line. Main can carry work that is merged but not yet released, so
+`npm view glbforge version` says what is published and the CHANGELOG's
+Unreleased section says what is waiting. This file is updated with the code:
+anything not listed here is not shipped):
 
 - Positioning: generation is commoditized; GLBForge is the deterministic layer
   AFTER generation. Budgets are contracts — `glbforge analyze` exits non-zero
@@ -64,6 +66,11 @@ updated with the code: anything not listed here is not shipped):
   scored, gated on the profile's minSsim floor (a failing SSIM fails the
   report card and the exit code, like any budget rule). "No visible loss" is
   a measured number, reported as the `fidelity/perceptual` finding.
+  EXT_meshopt_compression is on by default and most glTF loaders need a
+  decoder wired in before they'll load the result — `<model-viewer>`:
+  `ModelViewerElement.meshoptDecoderLocation = '.../meshoptimizer@0.22.0/meshopt_decoder.js'`;
+  three.js: `gltfLoader.setMeshoptDecoder(MeshoptDecoder)`. The tool/CLI
+  report this in `hint`; `compress: false` / `--no-compress` skips it.
 - Forge (deterministic 2D→3D, no AI, instant, free): marching-squares tracing
   with angle-aware smoothing, layered color extrusion with the source artwork
   projected on, pillow/emboss relief (double-sided, triangle-capped), bevels,
@@ -71,8 +78,11 @@ updated with the code: anything not listed here is not shipped):
   measures the artwork (colour histogram of the solid pixels) and layers only
   what is genuinely flat-coloured; the projected texture is an opaque plate
   (colour padded past the silhouette) so a lossy re-encode cannot ring along
-  the art/void edge. Output is watertight (verified 0 boundary / 0
-  non-manifold edges) and therefore 3D-printable via STL export.
+  the art/void edge. A flat (bevel=0) output is edge-closed by construction
+  (verified 0 boundary / 0 non-manifold edges) and 3D-printable via STL
+  export; a beveled rim can self-intersect at a deeply concave silhouette
+  corner, which that edge count cannot catch — confirm a beveled STL slices
+  cleanly before printing.
   `--matte auto` (CLI) / `matte` (MCP `extrude_image`) / "Lift subject and
   forge" (Studio) lifts a subject off its background first, so a photo of an
   object on a plain ground becomes a sticker instead of being refused:
@@ -102,7 +112,10 @@ updated with the code: anything not listed here is not shipped):
   gazes at the cursor, answers typed messages with a Claude agent on the
   Claude CLI login (body + glbforge inspect tools only, no shell), or lets
   any MCP client be the character (`companion_listen` / `companion_reply`);
-  every call returns the body's state after it.
+  every call returns the body's state after it. `--hooks` installs Claude Code
+  hooks (user settings; `--hooks-project` for one repo, `--no-hooks-install`
+  to remove) so every session on the machine shows its start, permission
+  prompts and finish on the companion.
 - USDZ export (`glbforge usdz`, MCP `export_usdz`): iOS AR Quick Look output
   with a binary usdc (crate 0.8.0) layer written in pure TypeScript and
   verified against Pixar's reader, UsdPreviewSurface materials, PNG/JPEG
@@ -185,8 +198,10 @@ updated with the code: anything not listed here is not shipped):
 - npx glbforge init   (agent-ready project: CLAUDE.md section, glb:* npm scripts, MCP server in .mcp.json; idempotent)
 - npx glbforge audit ./public/models --recursive   (every GLB vs budget, non-zero exit on failures)
 - npx glbforge verify model.web.glb model.glb   (SSIM visual fidelity, exit code vs profile floor)
+- npx glbforge animate model.web.glb --preset idle   (looping idle/bob/spin/sway/breathe/hop baked without a rig; deterministic, idempotent)
+- npx glbforge companion model.web.glb   (macOS desktop character: plays its clips, gazes at the cursor, answers typed messages; HTTP + MCP surface)
 - npx glbforge stl model.glb --size 80
-- npx glbforge usdz model.web.glb   (iOS AR Quick Look; UsdPreviewSurface, PNG/JPEG, aligned store-only zip; static)
+- npx glbforge usdz model.web.glb   (iOS AR Quick Look; UsdPreviewSurface, PNG/JPEG, aligned store-only zip; node animation baked as time samples)
 - npx glbforge scaffold model.web.glb -o viewer
 - npx glbforge ui
 

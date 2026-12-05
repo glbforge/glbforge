@@ -88,7 +88,7 @@ calibration points on the LFS fixtures, republish the profiles… and record
 the before/after table in docs/BUDGETS.md." I can't do that half of the
 work here, so I'm not doing the code half either.
 
-### L12 · `open` · `optimize()` leaves 12–39% on the table: `meshopt({ level: 'medium' })` where the library's own CLI defaults to `'high'`
+### L18 · `open` · `optimize()` leaves 12–39% on the table: `meshopt({ level: 'medium' })` where the library's own CLI defaults to `'high'`
 
 Fix is a one-line change (`optimize.ts:493`, `'medium'` → `'high'`), gated
 on SSIM staying clear of every profile's floor on the LFS fixtures — 0.999+
@@ -123,7 +123,7 @@ sampling. The renderer would either fail a fine asset (as here) or, in the
 unlucky case where the wrong texel happens to look similar, silently pass a
 genuinely broken one.
 
-### L13 · `fixed` · the SSIM/render harness ignored `KHR_texture_transform` and could score a correct asset as ruined (or a wrong one as fine)
+### L228 · `fixed` · the SSIM/render harness ignored `KHR_texture_transform` and could score a correct asset as ruined (or a wrong one as fine)
 
 Fixed in `gatherFragments` (`packages/core/src/harness/render.ts`): read the
 base-color `TextureInfo`'s `KHR_texture_transform` extension, if present,
@@ -159,10 +159,10 @@ common and actually measured here.
 
 ## Left open
 
-- `L12` (meshopt level) — needs LFS access to close responsibly; see above.
+- `L18` (meshopt level) — needs LFS access to close responsibly; see above.
 - Did not chase whether GLBForge's own pipeline ever emits `KHR_texture_
   transform` on its own outputs (it doesn't appear to — `quantize()`/
-  `meshopt()` don't need the trick gltfpack uses) — `L13` matters for
+  `meshopt()` don't need the trick gltfpack uses) — `L228` matters for
   agent-supplied *input* GLBs to `verify`/`compare_glb`/`align`/`dataset`,
   not for GLBForge's own output path.
 - Didn't get `gltfpack -tc`/`-tw` running (needs a native binary this
@@ -171,3 +171,7 @@ common and actually measured here.
 - Didn't try Blender's exporter or `usdzconvert` — no display/Blender in
   this sandbox, and USDZ has its own oracle (`test/usd-oracle.py`) already
   covering conformance; a rival there would be a separate pass.
+
+---
+
+*Renumbered when this pass was merged (2026-12-05): `L12` → `L18`, `L13` → `L228`. `main` already had its own `L12`–`L14`. `L18` is the id the later meshopt-level pass (#71) closed the same finding under, so the ledger shows it fixed.*

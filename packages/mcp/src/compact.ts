@@ -3,7 +3,7 @@
  * lines for a textured asset; agents need the verdict, the numbers that
  * drive decisions, and a pointer to drill down — not every texture row.
  */
-import { PERCEPTUAL_RULE, type AnalysisResult, type Finding, type Severity } from '@glbforge/core';
+import { PERCEPTUAL_RULE, latestProfileVersion, type AnalysisResult, type Finding, type Severity } from '@glbforge/core';
 import type { ImageBlock } from './preview.js';
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warn: 1, info: 2 };
@@ -24,6 +24,7 @@ const OPTIMIZER_RESOLVES = new Set([
   'perf/triangle-budget',   // meshopt simplification
   'perf/file-size',         // quantize + meshopt + texture re-encode
   'perf/draw-calls',        // join(), but only when there is something to join
+                            // (the `joinable` guard below enforces that)
   'tex/oversized',          // resize to the profile cap
   'tex/total-weight',       // re-encode
   'tex/vram-estimate',      // resize / KTX2
@@ -44,7 +45,11 @@ function optimizerResolves(errors: Finding[]): string[] {
     // no bake -> the count will not move, so the promise is dropped.
     .filter((f) => {
       if (f.ruleId !== 'perf/draw-calls') return true;
-      const d = f.data as { instancedNodes?: number; triangles?: number; maxTriangles?: number } | undefined;
+      const d = f.data as { instancedNodes?: number; triangles?: number; maxTriangles?: number; joinable?: boolean } | undefined;
+      // join() cannot merge a skinned primitive, so a rigged asset has a
+      // draw-call floor optimize cannot go below however often it is re-run.
+      // The rule works that floor out; honour it rather than promising again.
+      if (d?.joinable === false) return false;
       if ((d?.instancedNodes ?? 0) === 0) return true;
       return (d?.triangles ?? Infinity) <= (d?.maxTriangles ?? -Infinity);
     })
@@ -73,10 +78,16 @@ export function compact(r: AnalysisResult) {
   const fidelity = visualFidelityOf(r);
   const errors = r.findings.filter((f) => f.severity === 'error');
   const resolves = optimizerResolves(errors);
+  const latestProfile = latestProfileVersion(r.profile.name);
   return {
     file: r.file.path,
     profile: r.profile.name,
     profileVersion: r.profile.version,
+    // A pinned version is otherwise silent forever after; say once, here,
+    // when a newer one now exists.
+    ...(latestProfile !== undefined && latestProfile !== r.profile.version
+      ? { profileLatestVersion: latestProfile }
+      : {}),
     score: r.score,
     passed: r.passed,
     verdict: r.passed ? 'within budget' : 'over budget',

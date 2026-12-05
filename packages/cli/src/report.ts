@@ -1,5 +1,6 @@
 import type { DiffReport, InspectReport, PerceptualVerdict, RuleFinding } from '@glbforge/core';
 import pc from 'picocolors';
+import { latestProfileVersion } from '@glbforge/core';
 import type { AnalysisResult } from '@glbforge/core';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
@@ -21,9 +22,13 @@ export function printReport(r: AnalysisResult): void {
   console.log(line);
 
   const scoreColor = r.score >= 80 ? pc.green : r.score >= 50 ? pc.yellow : pc.red;
+  const latestProfile = latestProfileVersion(r.profile.name);
+  const pinnedNote = latestProfile !== undefined && latestProfile !== r.profile.version
+    ? pc.yellow(` (v${latestProfile} available)`)
+    : '';
   console.log(
     `  ${pc.bold('Score')} ${scoreColor(pc.bold(String(r.score)))}${pc.dim('/100')}` +
-    `   ${pc.bold('Profile')} ${r.profile.name}@${r.profile.version}` +
+    `   ${pc.bold('Profile')} ${r.profile.name}@${r.profile.version}${pinnedNote}` +
     `   ${r.passed ? pc.green('✓ within budget') : pc.red('✗ over budget')}`,
   );
   // A skipped rule cannot fire, so it lifts the score. Say so next to the
@@ -90,7 +95,7 @@ export function printDiff(
   steps: string[],
   perceptual: PerceptualVerdict | null = null,
   fidelityBound = 0,
-  boundBy: 'budget' | 'fidelity' | null = null,
+  boundBy: 'budget' | 'fidelity' | 'locked' | null = null,
   fidelityLostAt: 'geometry' | 'textures' | null = null,
   geometrySsimMin: number | null = null,
 ): void {
@@ -123,6 +128,11 @@ export function printDiff(
     console.log(pc.yellow(
       `  the texture re-encode spent it, not the simplification: geometry alone measured ${pct(geometrySsimMin)}, above the floor.`,
     ) + pc.dim('\n    Raise texture quality (--texture-format ktx2, or a roomier profile) — simplifying less will not help.'));
+  }
+  if (boundBy === 'locked') {
+    console.log(pc.yellow(
+      `  ✗ missed the triangle target: ${fmt(after.geometry.triangles)} delivered, well above what was asked for.`,
+    ) + pc.dim('\n    Joint-boundary vertices in a bone-aware simplify are locked so a collapse can\'t shear the rig — no error tolerance crosses that floor. See the last "stopped short of target" step above.'));
   }
   const savings = 1 - after.file.bytes / Math.max(1, before.file.bytes);
   // The fidelity floor is not a budget row: an asset can sit inside every cap
@@ -213,6 +223,13 @@ export function printInspect(r: InspectReport, path: string, durationMs: number)
     console.log(pc.dim(`      ${t.name.padEnd(20)} ${parts.join('  ')}${t.dequantization ? '   (quantization encoding, not an edit)' : '   unapplied'}`));
   }
   if (h.mirrored.length) console.log(pc.dim(`      mirrored: ${h.mirrored.join(', ')}`));
+
+  if (r.animation.has_animation) {
+    const a = r.animation;
+    console.log(pc.bold('  Animation'));
+    console.log(`    clips          ${fmt(a.clip_count)} (${fmt(a.moving_clip_count)} moving)   duration ${a.duration_seconds.toFixed(1)} s${pc.dim('  — see inspect_animation (MCP) for skeletons, blend shapes, causes')}`);
+  }
+
   console.log(line);
 
   printFindings(r.findings);
