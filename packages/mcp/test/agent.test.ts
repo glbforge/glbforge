@@ -84,6 +84,17 @@ describe('tool descriptions carry the contract', () => {
     expect(Object.keys(index.tools).sort()).toEqual(tools.map((t) => t.name).sort());
     expect(existsSync(join(root, 'docs', 'error-codes.md'))).toBe(true);
   });
+
+  it('extrude_image warns that curve fidelity is bounded by raster source resolution', async () => {
+    // Measured: a circle traced from a 128px source deviates ~2.7% of its
+    // radius from true round; a 1024px source still ~0.25%. SVG input already
+    // gets a 300dpi rasterize before tracing to dodge this — nothing told an
+    // agent that a raster PNG/JPEG/WebP has no such floor and traces at its
+    // own pixel size.
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'extrude_image')!;
+    expect(tool.description).toMatch(/resolution/i);
+    expect(tool.description).toMatch(/facet/i);
+  });
 });
 
 describe('failure-mode fixtures → code + prim_path', () => {
@@ -221,6 +232,18 @@ describe('validate', () => {
     const bad = await call('validate', { path: fx['quad.bin'] ?? join(dir, 'quad.bin') });
     expect(bad.ok).toBe(false);
     expect(has(bad, 'FORMAT_UNSUPPORTED')).toBe(true);
+  });
+
+  it('a relative path miss names the path it actually tried and the server cwd, not just "not found"', async () => {
+    // Most MCP hosts spawn this server without pinning its cwd to the
+    // project an agent has in mind, so a relative path can miss silently —
+    // the message needs to say what it resolved to so that reads as a
+    // wrong-cwd guess, not a phantom missing file.
+    const rel = 'definitely-not-a-real-file.glb';
+    const missing = await call('validate', { path: rel });
+    const err = find(missing, 'FILE_NOT_FOUND');
+    expect(err?.message).toContain(resolve(rel));
+    expect(err?.message).toContain(process.cwd());
   });
 });
 

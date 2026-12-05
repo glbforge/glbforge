@@ -17,8 +17,27 @@ async function createIO(): Promise<NodeIO> {
       'meshopt.encoder': MeshoptEncoder,
     });
 }
-import { alignmentScore, analyze, animate, ANIMATE_PRESETS, applyPerceptualVerdict, auditDirectory, buildLod, cliSession, clearUsage, diffAssets, extrudeImage, previewMatte, getProfile, inspectScene, loadScene, optimize, OUTPUT_PATTERN, PACK_VERSIONS, parseHexColor, perceptualDiff, PROFILES, recordUsage, renderViews, RULE_PROFILE_VERSIONS, setUsageEnabled, sharpTextureDecoder, toStl, toUsdz, usageSummary } from '@glbforge/core';
-import { resolve as resolvePath } from 'node:path';
+
+/**
+ * `io.readBinary` on its own throws whatever gltf-transform (or a
+ * malformed-input crash inside it, e.g. a zero-length binary chunk) hands
+ * back — no filename, no indication it was a parse failure. Every command
+ * used to let that propagate straight to the top-level `.catch`, which
+ * prints only `err.message`: "Cannot read properties of undefined (reading
+ * 'buffer')" with no clue which file or that it was even about reading a
+ * GLB. `loadScene` (used by `inspect`/`diff`) already frames the same class
+ * of failure as "<file> could not be parsed as glb: <reason>"; this gives
+ * every other command that same framing instead of reimplementing it.
+ */
+async function readGlb(io: NodeIO, bytes: Uint8Array, path: string) {
+  try {
+    return await io.readBinary(bytes);
+  } catch (err) {
+    throw new Error(`${basename(path)} could not be parsed as glb: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+import { alignmentScore, analyze, animate, ANIMATE_PRESETS, applyPerceptualVerdict, auditDirectory, buildLod, cliSession, clearUsage, diffAssets, extrudeImage, previewMatte, getProfile, inspectScene, loadScene, MESHOPT_DECODER_HINT, optimize, OUTPUT_PATTERN, PACK_VERSIONS, parseHexColor, perceptualDiff, PROFILES, recordUsage, renderViews, RULE_PROFILE_VERSIONS, setUsageEnabled, sharpTextureDecoder, toStl, toUsdz, usageSummary } from '@glbforge/core';
+import { basename, resolve as resolvePath } from 'node:path';
 
 /** Opt-in local usage event (see core/usage.ts); never throws, never networked. */
 const usage = (tool: string, path: string, extra: { sha256?: string | null; edge?: { from: string; to: string } | null; lineage?: string | null; duration_ms: number; ok: boolean }) =>
@@ -51,7 +70,7 @@ async function optimizeFile(
   const profile = getProfile(profileName);
   const bytes = await readFile(input);
   const io = await createIO();
-  const doc = await io.readBinary(new Uint8Array(bytes));
+  const doc = await readGlb(io, new Uint8Array(bytes), input);
   doc.setLogger(new Logger(Logger.Verbosity.ERROR));
 
   // Topology runs on both sides: the report card this prints must equal what
@@ -72,20 +91,22 @@ async function optimizeFile(
   await writeFile(output, outBytes);
 
   // Re-analyze the actual written file so the diff reflects reality.
-  const after = analyze(await io.readBinary(outBytes), {
+  const after = analyze(await readGlb(io, outBytes, output), {
     profile, filePath: output, fileBytes: outBytes.byteLength,
   });
   // The measured visual verdict is part of the report card: a failing SSIM
   // fails the budget like any perf/* rule.
   if (summary.perceptual) applyPerceptualVerdict(after, summary.perceptual, { lostAt: summary.fidelityLostAt, geometrySsimMin: summary.geometrySsimMin });
   if (!extra.json && !extra.silent) printDiff(before, after, summary.steps, summary.perceptual, summary.fidelityBound, summary.boundBy, summary.fidelityLostAt, summary.geometrySsimMin);
+  const compressed = extra.compress !== false;
+  if (compressed && !extra.json && !extra.silent) console.log(`\n  ${MESHOPT_DECODER_HINT}`);
 
   // Optional LOD chain: simplify further from the already-optimized doc.
   const lodFiles: Array<{ path: string; bytes: number; triangles: number; target: number; method: string }> = [];
   if (extra.lods) {
     const targets = extra.lods.split(',').map((t) => parseInt(t.trim(), 10));
     for (let i = 0; i < targets.length; i++) {
-      const lodDoc = await io.readBinary(outBytes);
+      const lodDoc = await readGlb(io, outBytes, output);
       lodDoc.setLogger(new Logger(Logger.Verbosity.ERROR));
       const lod = await buildLod(lodDoc, targets[i], { profile, compress: extra.compress });
       const lodPath = output.replace(/\.glb$/i, `.lod${i + 1}.glb`);
@@ -107,6 +128,7 @@ async function optimizeFile(
     after,
     savedPct: Math.round((1 - outBytes.byteLength / bytes.byteLength) * 1000) / 10,
     lods: lodFiles,
+    ...(compressed ? { hint: MESHOPT_DECODER_HINT } : {}),
   };
   if (extra.json && !extra.silent) console.log(JSON.stringify(report, null, 2));
   return { passed: after.passed, report };
@@ -140,7 +162,7 @@ program
     const bytes = await readFile(file);
 
     const io = await createIO();
-    const doc = await io.readBinary(new Uint8Array(bytes));
+    const doc = await readGlb(io, new Uint8Array(bytes), file);
 
     const result = analyze(doc, {
       profile,
@@ -270,7 +292,7 @@ const matteTuning = (value: number | 'auto' | undefined) =>
 
 program
   .command('extrude')
-  .description('Deterministic logo/graphic -> extruded 3D GLB (no AI). Traces the image silhouette and projects the source image back on as texture.')
+  .description('Deterministic logo/graphic -> extruded 3D GLB (no AI). Traces the image silhouette and projects the source image back on as texture. Curve fidelity is bounded by source resolution: SVG is rasterized at 300dpi before tracing, but a raster PNG/JPEG/WebP traces at its own pixel size — a round or curved silhouette under ~500px across measurably facets (a few percent of its radius), so export raster art at 512px+ if the logo has curves.')
   .argument('<image>', 'PNG/JPEG/WebP/SVG with transparent or white background')
   .option('-o, --out <file>', 'output GLB path (default: <name>.glb)')
   .option('--mode <mode>', 'solid-pixel test: alpha | luma (auto-detected)')
@@ -356,7 +378,12 @@ program
     const outBytes = await io.writeBinary(doc);
     await writeFile(outPath, outBytes);
     if (opts.json) {
-      console.log(JSON.stringify({ outPath, bytes: outBytes.byteLength, ...stats }, null, 2));
+      // stats.matte carries the internal per-pixel alpha channel (Matte.alpha,
+      // matte.ts) for compositing, not for reporting — strip it the same way
+      // the --matte-preview branch above does, or a 512x512 image turns a
+      // 15KB result into a multi-megabyte document of "0": 0, "1": 0, ...
+      const matte = stats.matte ? { ...stats.matte, alpha: undefined } : stats.matte;
+      console.log(JSON.stringify({ outPath, bytes: outBytes.byteLength, ...stats, matte }, null, 2));
     } else {
       const layerNote = stats.layerInfo
         ? `, ${stats.layerInfo.length} layers`
@@ -651,8 +678,8 @@ program
     profile: string; minSsim?: number; size: number; textures: boolean; json?: boolean;
   }) => {
     const io = await createIO();
-    const candDoc = await io.readBinary(new Uint8Array(await readFile(candidate)));
-    const refDoc = await io.readBinary(new Uint8Array(await readFile(reference)));
+    const candDoc = await readGlb(io, new Uint8Array(await readFile(candidate)), candidate);
+    const refDoc = await readGlb(io, new Uint8Array(await readFile(reference)), reference);
     const threshold = opts.minSsim ?? getProfile(opts.profile).minSsim;
     const result = await perceptualDiff(refDoc, candDoc, {
       size: opts.size, textureDecoder: opts.textures ? sharpTextureDecoder() : undefined,
@@ -678,8 +705,8 @@ program
   .option('--json', 'emit JSON')
   .action(async (candidate: string, reference: string, opts: { samples: number; json?: boolean }) => {
     const io = await createIO();
-    const candDoc = await io.readBinary(new Uint8Array(await readFile(candidate)));
-    const refDoc = await io.readBinary(new Uint8Array(await readFile(reference)));
+    const candDoc = await readGlb(io, new Uint8Array(await readFile(candidate)), candidate);
+    const refDoc = await readGlb(io, new Uint8Array(await readFile(reference)), reference);
     const score = alignmentScore(candDoc, refDoc, { samples: opts.samples });
     if (opts.json) return void console.log(JSON.stringify(score, null, 2));
     console.log(`  proportion IoU   ${(score.proportion * 100).toFixed(1)}%`);
@@ -705,7 +732,7 @@ program
       const name = basename(file, '.glb');
       const sampleDir = joinPath(opts.out, name);
       await mkdir(sampleDir, { recursive: true });
-      const doc = await io.readBinary(new Uint8Array(await readFile(joinPath(dir, file))));
+      const doc = await readGlb(io, new Uint8Array(await readFile(joinPath(dir, file))), joinPath(dir, file));
       const views = await renderViews(doc, { size: opts.size });
       const cameraIndex: Record<string, unknown> = {};
       for (const view of views) {
@@ -732,13 +759,13 @@ program
     const outPath = opts.out ?? file.replace(/\.glb$/i, '') + '.stl';
     const bytes = await readFile(file);
     const io = await createIO();
-    const doc = await io.readBinary(new Uint8Array(bytes));
+    const doc = await readGlb(io, new Uint8Array(bytes), file);
 
-    // Printability check: slicers want watertight geometry.
-    const report = analyze(doc, { profile: getProfile('mobile-hero') });
-    const topo = report.geometry.topology!;
-
-    const { stl, triangles, sizeMm } = toStl(doc, { targetSizeMm: opts.size });
+    // Printability check: slicers want watertight geometry. Measured on the
+    // merged, printed geometry itself (not per source mesh), so seams
+    // between separately-meshed parts — e.g. glbforge's own layered/pillowed
+    // forge output — can't hide behind a per-mesh check that never sees them.
+    const { stl, triangles, sizeMm, topology: topo } = toStl(doc, { targetSizeMm: opts.size });
     await writeFile(outPath, stl);
 
     const dims = sizeMm.map((v) => v.toFixed(1)).join(' x ');
@@ -769,7 +796,7 @@ program
   .action(async (file: string, opts: { out?: string; jpeg?: boolean; usda?: boolean; json?: boolean }) => {
     const outPath = opts.out ?? file.replace(/\.glb$/i, '') + '.usdz';
     const io = await createIO();
-    const doc = await io.readBinary(new Uint8Array(await readFile(file)));
+    const doc = await readGlb(io, new Uint8Array(await readFile(file)), file);
     doc.setLogger(new Logger(Logger.Verbosity.ERROR));
     const result = await toUsdz(doc, { colorFormat: opts.jpeg ? 'jpeg' : 'png', format: opts.usda ? 'usda' : 'usdc' });
     await writeFile(outPath, result.usdz);
@@ -797,7 +824,7 @@ program
     const started = Date.now();
     const outPath = opts.out ?? file.replace(/\.glb$/i, '') + `.${opts.preset}.glb`;
     const io = await createIO();
-    const doc = await io.readBinary(new Uint8Array(await readFile(file)));
+    const doc = await readGlb(io, new Uint8Array(await readFile(file)), file);
     doc.setLogger(new Logger(Logger.Verbosity.ERROR));
     const result = animate(doc, { preset: opts.preset as (typeof ANIMATE_PRESETS)[number], duration: opts.duration, amplitude: opts.amplitude, fps: opts.fps, name: opts.name });
     const bytes = await io.writeBinary(doc);
@@ -828,7 +855,13 @@ program
   .action(async (file: string, opts: { out: string }) => {
     await scaffoldViewer(file, opts.out);
     console.log(`Viewer scaffolded in ${opts.out}/`);
-    console.log(`  cd ${opts.out} && pnpm install && pnpm dev`);
+    // --ignore-workspace: the viewer is deliberately not a workspace member
+    // (see scaffold.ts). Scaffolding into a directory that sits inside an
+    // existing pnpm workspace (e.g. this repo's own examples/) makes a
+    // plain `pnpm install` silently resolve to the OUTER workspace root and
+    // skip installing the viewer's own dependencies entirely (exits 0,
+    // "Done in 90ms", nothing installed) rather than failing loudly.
+    console.log(`  cd ${opts.out} && pnpm install --ignore-workspace && pnpm dev`);
   });
 
 registerInitCommand(program);

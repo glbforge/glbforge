@@ -1,9 +1,72 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 — 2026-12-04 — measurements that mean what they say, motion, and a subject lift
+
+Upgrade if you run the CLI or the MCP server on files you did not author:
+0.8.0 could be made to read files outside an asset's folder (see Security).
+
+What moves for an existing user: budget profiles are at `@3` (no cap changed;
+the renderer's colour handling and the way instanced assets are counted did,
+and `docs/BUDGETS.md` has both tables), `optimize` now finishes at the cap
+instead of 10% over it, and a score is the same number on every surface. Six
+packages release together from this version: `@glbforge/companion` is new.
+
+### Security
+
+- **A crafted `.gltf` or `.usda` could read files outside its own folder.**
+  `loadScene()` resolved `buffers[].uri` / `images[].uri` and USD external
+  asset paths against the asset's directory with no containment check, so a
+  `../` or absolute URI pulled another file's bytes into the document, where
+  they were recoverable through accessor values — shown through the bounding
+  box `glbforge inspect --json` prints for a crafted file. Nearly every CLI
+  command and MCP tool reads through that function. Resolved paths are now
+  held to the asset's own directory, and anything that escapes is reported
+  exactly like a missing file (`BUFFER_UNRESOLVED`, or an unresolved
+  texture). Confirmed present in 0.8.0.
 
 ### Added
 
+- **`inspect` says whether an asset moves.** `inspectScene` (CLI `inspect`,
+  MCP `inspect`) reports `animation: { has_animation, clip_count,
+  moving_clip_count, duration_seconds }`, a sentence in the summary and an
+  `Animation` section in the CLI output — so a call straight after `animate`
+  or a rig edit shows the clip landed, not just a node count. Skeletons,
+  blend shapes and root motion stay `inspect_animation`'s job.
+- **A report says which rules it did not run.** `AnalysisResult.skipped`
+  lists every unevaluated rule, and the CLI, the Studio and the MCP envelope
+  label a partial run beside its score. The topology pass is skippable for
+  speed, and skipping it used to lift the score by 5 points per rule removed
+  with nothing saying why.
+- **A pinned profile says when a newer version exists.**
+  `getProfile('mobile-hero@1')` pins a contract on purpose and was silent
+  about it forever after. The CLI report prints `(v<n> available)` beside the
+  pinned label, the MCP compact report carries `profileLatestVersion`, and
+  core exports `latestProfileVersion(name)`.
+- **`optimize` says its output needs a decoder.** Output is compressed with
+  `EXT_meshopt_compression` unless you pass `--no-compress` / `compress:
+  false`, and neither `<model-viewer>` nor a plain three.js `GLTFLoader`
+  loads that until a decoder is wired in. The CLI prints the wiring for both
+  after an optimize, `--json` and MCP `optimize_glb` carry it as `hint`, and
+  core exports `MESHOPT_DECODER_HINT`.
+- **`TRANSMISSION_DRAW_COST_UNCOUNTED`** (info, `analyze_performance`). A
+  material using `KHR_materials_transmission` — the forge's `acrylic` preset
+  — costs a real-time renderer an extra pass over the scene's opaque objects,
+  which `draw_call_estimate` cannot count from this asset alone. The
+  diagnostic names the materials and says the estimate leaves that out.
+- **`glbforge scaffold` names the asset's mesh nodes.** The emitted
+  `src/App.tsx` lists the named mesh nodes (the first 24, then a count of the
+  rest) and shows how to reach one through the `nodes` / `materials` maps
+  `useGLTF` already returns. Names come from the file, so they are written as
+  escaped string literals: a node name cannot end the comment it sits in and
+  become code in the generated project.
+- **The Studio's first minute.** The whole window takes a drop and says so
+  while you drag; "Try an example" forges the cube mark through the same path
+  a dropped logo takes; and budget caps the in-browser optimizer has no lever
+  for (GPU memory without a KTX2 encoder, draw calls below the number of
+  distinct materials) are named before the click instead of after it.
+- **The companion loads KTX2-textured GLBs**, which is what `optimize
+  --ktx2` writes. Its renderer registers three.js's `KTX2Loader`; without it
+  `GLTFLoader` threw before drawing anything.
 - **`animate`: motion without a rig.** `glbforge animate model.web.glb`
   (MCP `animate`, core `animate()`) bakes a looping procedural clip — idle,
   bob, spin, sway, breathe, hop — as ordinary glTF animation channels on a
@@ -60,17 +123,6 @@
 - **Random agent tasks** (`pnpm random-task`, `docs/agent-tasks/`): seeded
   draws of source × goal × constraint × twist, walked as an agent with a
   verdict per step. First walk: `2026-09-22-badge-companion.md`, T1–T7.
-
-### Fixed
-
-- `inspect_animation` called a closed-loop bob "root motion" and advised
-  stripping it. Root motion now means net travel: the root ends the clip more
-  than 1 mm from where it started, and the message carries the distance.
-- Clip ranges were reported with float32 noise (`1.2000000476837158`); the
-  IR rounds key-time ranges to microseconds.
-
-### Added (earlier, unreleased)
-
 - **Auto-tune: the matte picks its own tolerance.** The one knob a lift has
   cannot be known in advance — too tight leaves background welded on, too
   loose eats the object, and where those meet depends entirely on the
@@ -152,8 +204,264 @@
   out of prose was the only way to read it before. Progress lines on the
   generative routes go quiet under `--json` so stdout stays parseable.
 
+### Changed
+
+- **Budget profiles are at `@3`: triangles and draw calls are counted over
+  the scene, not the mesh list.** Each mesh used to be counted once however
+  many times the scene placed it, which is the opposite of what a renderer
+  does: the Khronos chess set reported 573,952 triangles and ~15 draw calls
+  while its 49 nodes draw 1,499,072 triangles in 49 calls, so it passed a cap
+  it exceeded 2.6x. `uniqueTriangles` / `uniqueVertices` keep the mesh-list
+  figures for the things that follow them (topology, file size). **No cap
+  moved**; the profiles are republished with restated rationale. Table:
+  `docs/BUDGETS.md`.
+- **`optimize` finishes at the cap, and the fidelity floor wins.** The
+  simplify ladder stopped at 1.1x the target, so `optimize --profile
+  mobile-hero` ended 7% over the cap and handed back a
+  `perf/triangle-budget` error telling you to simplify. It now targets the
+  cap. Where the cap and the SSIM floor cannot both hold, the ladder measures
+  fidelity while the previous rung can still be restored and backs off rather
+  than crossing the floor, and a missed floor is attributed to the stage that
+  spent it (geometry or textures).
+- **`optimize` welds again after simplifying and after quantizing.**
+  Collapsed vertices and the zero-area triangles between them survived into
+  the output, and most of them are made by meshopt quantization snapping
+  distinct floats onto the same int16, which no earlier weld could see. On the
+  chess set: 944,100 vertices down to 114,500.
+- **A texture re-encode has to be smaller to be kept.** Normal maps were
+  encoded near-lossless, which on a detailed 2K map is larger than the source
+  JPEG — one asset's texture payload grew from 18.1 MB to 24.2 MB while the
+  command reported an optimization. They are encoded at quality 95, and any
+  re-encode that comes out bigger than its source is discarded. With the two
+  changes above, the same asset goes 41.0 MB → 10.8 MB where it used to
+  manage 26.4 MB.
+- **`optimize` bakes instanced placements into one primitive when the
+  triangle budget has room.** That clears a draw-call overage `join()` could
+  not touch, because dedup had already collapsed the copies into one mesh
+  placed by many nodes. When the budget has no room the asset stays instanced
+  and the suggestion names `EXT_mesh_gpu_instancing`.
+- **MCP tools write their output files atomically.** Each write goes to a
+  sibling temp file and is renamed over `out`, so a process killed mid-write
+  leaves either the previous file or the new one, never a truncated file
+  sitting where a caller's `existsSync(out)` says the job is done.
+- **The fidelity verdict for KTX2 output says what was measured.** With
+  `textureFormat: 'ktx2'` the textures are not decoded for the comparison, so
+  the finding now reads "Geometry/shading SSIM … texture-encode quality was
+  not measured" instead of "no visible loss by measurement".
+- **The GPU-memory estimate prices KTX2 colour maps and normal maps
+  separately.** `ktx2Compress` encodes colour maps as ETC1S and normal maps as
+  UASTC, which transcode to roughly 4 and 8 bits per pixel, but `estimateVram`
+  charged every KTX2 texture at the UASTC rate — overstating colour maps
+  about twofold. A KTX2 asset's `textureVramTotal` is lower than 0.8.0
+  reported for the same file, so it can pass a GPU-memory cap it used to
+  miss. No cap or profile version moved.
+- **`extrude` and `extrude_image` state their resolution ceiling.** SVG is
+  rasterized at 300 dpi before tracing, but a PNG/JPEG/WebP traces at its own
+  pixel size, so a curved silhouette under ~500 px across facets measurably;
+  the descriptions now say to export raster art at 512 px or more.
+- **`analyze()`'s topology pass is faster, with identical numbers.** The
+  position and all-attribute welds use hashed open addressing instead of a
+  string key per vertex, and edge incidence uses the radix-sorted pair pass
+  `inspect` already had. `canonicalByPosition` got the same hash finalizer,
+  which matters on quantized positions.
+- **The test suite checks against outside references.** GLBForge's SSIM is
+  compared with `ssim.js` (the Wang et al. reference), shipped bytes go
+  through the official glTF validator, forge output through the Manifold
+  geometry kernel, and the USD writers through Pixar's own reader — which CI
+  now runs as its own workflow and fails rather than skips when the reader is
+  missing. Tests also pin three things the SSIM gate cannot see, documented in
+  `CLAUDE.md`: normal-map quality, metallic-roughness and emissive maps, and
+  KTX2 texture quality.
+- **What the project says about itself is generated or gated.** `pnpm
+  docs:sync` writes the derivable parts (the profile tables in
+  `docs/BUDGETS.md`, all of `site/budgets/`), and `pnpm docs:check` fails CI
+  when the README, `site/llms.txt`, the landing page or the MCP README
+  disagree with the code on tool count, CLI verbs, versions or profile and
+  pack versions.
+- **The public description now says what the tool is, not what it was.**
+  `glbforge.dev`, `site/llms.txt`, the root and per-package READMEs, the npm
+  `description` fields and `server.json` all described the 0.4-era product —
+  analyze, optimize, scaffold a viewer — with no mention of `inspect`,
+  `diff`, `ship`, USDZ, skinned assets, the open-model generators, or the
+  other 19 MCP tools added since. An agent asked "what is glbforge.dev"
+  answered from the conception, which is the one audience that cannot check.
+  The landing page now leads with the two jobs (the agent's eyes during
+  authoring, the gate before shipping), carries an *In the edit loop* section
+  with real `inspect` / `diff` output, states that "no visible loss" is a
+  measured SSIM, and ends with a **Where it is today** block: what ships, what
+  is deliberately out of scope, and the known gaps (USD composition arcs are
+  reported not resolved, LOD chains are not perceptually scored, no MCP
+  progress streaming). `llms.txt` gains the same gap list, the `ship` entry,
+  `inspect` / `diff` / `usage` commands, and an anchor to the branch rather
+  than a stale "as of v0.6.x". Latency claims are re-measured end-to-end
+  (~0.1 s for `inspect` on a 150k-triangle asset, ~0.8 s at 2M) instead of
+  quoting the topology pass alone, and the KTX2 GPU-memory figure reads 4-8x on
+  the public pages, matching `docs/BUDGETS.md` rather than the npm README's
+  bare 4x.
+- **Site and Studio palette moves from orange/amber to violet and blue.** One
+  token swap (`--accent` `#7c5cff`, `--accent-2` `#63b3ff`, cooled greys, a
+  blue-black ground) applied to all four static pages and
+  `packages/studio/src/styles.css`, so the Studio build in `site/studio/` was
+  regenerated (`pnpm --filter @glbforge/studio build:site`). Semantic colours
+  are unchanged where they carry meaning: emerald for a pass, amber for a
+  warning, red for a failure inside the Studio.
+- `srgbToLinear` / `linearToSrgb` are published from `@glbforge/core`
+  (`packages/core/src/color.ts`), replacing three private copies of the
+  transfer function.
+- **pnpm 12 and `pnpm/setup@v2`.** `pnpm/action-setup` is superseded by
+  `pnpm/setup`, which installs pnpm and the runtime in one step, caches the
+  store keyed on the lockfile, and runs the install itself: three workflow
+  steps become two in `ci.yml` and one in `action-selftest.yml`. `release.yml` keeps
+  `actions/setup-node` — npm OIDC trusted publishing needs the `.npmrc` its
+  `registry-url` writes, which `pnpm/setup` does not produce. The install stays an explicit
+    `pnpm install --frozen-lockfile` step: the released `v2` tag has no
+    `require-lockfile` input (that one is on the action's default branch), and
+    a plain install resolves from the registry when no lockfile is present.
+  - `pnpm/setup@v2` installs pnpm 11+ only, so `packageManager` moves from
+    `pnpm@10.15.1` to `pnpm@12.4.1`. `pnpm-lock.yaml` stays at
+    `lockfileVersion: '9.0'` and the diff is purely additive (+158 lines of
+    `configDependencies` / `packageManagerDependencies` metadata, 0 removed).
+  - pnpm 12 turns ignored build scripts from a warning into an error, and
+    keeps the decision in `pnpm-workspace.yaml` rather than `package.json`:
+    `allowBuilds: { esbuild: false }` records what pnpm 10 already did
+    silently. esbuild's binary comes from its `@esbuild/*` optional
+    dependency, so nothing needs the script — the Studio's Vite build is
+    unchanged.
+  - **Upgrading locally takes one command.** pnpm 10's `packageManager`
+    self-switch cannot bootstrap pnpm 11 or 12 on macOS arm64: it fetches
+    `@pnpm/macos-arm64`, which stopped publishing at 11.26.0 and whose 11.x
+    artifact is missing its binary (the failure mode `pnpm/setup@v2`'s release
+    notes describe). pnpm 12 ships as `@pnpm/exe.darwin-arm64` instead. Install
+    pnpm 11+ by any other route once — `npm install -g pnpm@12` — and the
+    `packageManager` pin governs from there. CI is unaffected: `pnpm/setup`
+    downloads the binary itself.
+- **Every GitHub Action dependency moves to its Node 24 major.** The Node 20
+  runtime is deprecated and the runner was already force-migrating these, so
+  the versions now say what actually runs. Workflows: `actions/checkout@v7`,
+  `actions/setup-node@v7`, `pnpm/action-setup@v6`. The **published action**
+  (`action.yml`), which runs on consumers' runners: `actions/cache@v6`,
+  `actions/upload-artifact@v7`, `actions/github-script@v9`,
+  `peter-evans/create-pull-request@v8`.
+  - **Self-hosted runners need Actions Runner 2.327.1 or later** to use the
+    GLBForge action from this version on; GitHub-hosted runners already
+    qualify. This is the only consumer-visible change — no input, output or
+    behaviour moves.
+  - Checked rather than assumed: `github-script@v9` breaks
+    `require('@actions/github')` and scripts that redeclare `getOctokit`; our
+    comment script uses neither (only `require('fs')`, `github.rest.*` and
+    `context`). `setup-node@v5+` caches automatically when `packageManager`
+    is set — ours already passes `cache: pnpm` explicitly and installs pnpm
+    first. `checkout@v7` blocks fork checkout for `pull_request_target` /
+    `workflow_run`, neither of which this repo uses.
+  - `pnpm/action-setup` now points users at a successor action
+    (`pnpm/setup`); staying on `action-setup` for now, that migration is its
+    own change.
+
 ### Fixed
 
+- **Skinned assets failed their own fidelity gate.** glTF ignores a skinned
+  node's transform, so quantization bakes the dequantization scale into the
+  skin's inverse bind matrices — and four call sites (the verify renderer,
+  `inspect`'s bounds, the report's scale block, `animate`'s pivot) read
+  positions through the node matrix and saw the raw quantization cube. A
+  148,984-triangle rigged character already under budget came back as SSIM
+  0.221 "visibly lossy", 2.00 m across and "origin not at base", while the
+  file it had just written rendered correctly in three.js. It now measures
+  SSIM 0.9995 and 0.43 × 1.57 × 0.35 m. Unskinned assets are byte-identical.
+- **`topo/unwelded` counted vertices `weld()` would never merge.** It
+  described its count as identical across all attributes while keying on
+  position, UV and normal alone, so any asset with `TANGENT` read as mostly
+  waste: the chess set showed 60% redundant where the truth is 438 vertices.
+  It keys on every attribute now, which is what its own fix (weld) removes.
+- **The same file scored differently depending on who asked.** `optimize`'s
+  before/after cards used a different rule set from `analyze` and printed
+  "35 → 35" for a pair that went 30 → 20. The Studio skipped topology on
+  files over 40 MB but ran it from Re-analyze, so an asset scored 35 on drop
+  and 30 a click later, and optimizing looked like it lowered the score.
+  Every surface now evaluates the same rules on the same bytes, and a derived
+  asset keeps the rule set its parent was scored with.
+- **`nextActions` promised repairs `optimize_glb` has no step for.**
+  `resolves` is machine-readable — an agent runs the action and branches on
+  whether the rule cleared — and it listed every error on the card. On ten
+  identical meshes over the draw-call cap, and on a 31-primitive rigged
+  character, `optimize_glb` returned `ok` without moving the count and handed
+  back the same promise about its own output. `perf/draw-calls` now reports
+  `instancedNodes`, `skinnedPrimitives`, `joinFloor` and `joinable`, its
+  suggestion names what would actually work, and the promise is withheld when
+  the floor is over budget. An empty `nextActions` is the answer when nothing
+  automated applies.
+- **An explicit triangle target could be missed tenfold on a skinned mesh,
+  silently.** Joint-boundary vertices are locked so a collapse cannot shear
+  the rig, and no error tolerance crosses that floor. `OptimizeSummary.boundBy`
+  gains `'locked'`, the steps say "stopped short of target" with both counts
+  and the number of locked vertices, and the CLI prints it as a miss.
+- **USDZ: a rigged character shipped one Skeleton per mesh.** Quantization
+  clones the skin per mesh, and the exporter wrote a `Skeleton` and a copy of
+  the `SkelAnimation` for each: 31 of each on one character, 12 MB from the
+  optimized GLB against 8.5 MB from the unoptimized source. Skins that share
+  joints and differ by one transform now fold onto one Skeleton, with the
+  difference carried as each mesh's `geomBindTransform`. That file is 7.5 MB,
+  and `UsdzResult.skeletons` reports the Skeletons actually written.
+- **USDZ: a node clip on a rigged asset was dropped behind the wrong
+  warning.** A skeleton claimed any clip that touched an ancestor of its
+  joints, so the node-clip path never saw `animate`'s pivot clip. A skeleton
+  now claims only motion between its own joints, and when a clip moves an
+  ancestor of a skinned mesh the export says plainly that UsdSkel has no
+  placement transform to carry it.
+- **With `basisu` as the encoder, `--ktx2` wrote a file that was not KTX2.**
+  `basisu` writes its native `.basis` container unless it is passed `-ktx2`,
+  whatever extension the output path has, so the bytes failed the KTX2
+  identifier check that three.js's `KTX2Loader`, Babylon and model-viewer all
+  make — despite `image/ktx2` and `KHR_texture_basisu` being set correctly.
+  The flag is passed now. The one test covering this had been skipping
+  wherever no encoder was installed. The `toktx` path is unchanged.
+- **`analyze()` called a texture it had just encoded to KTX2 undecodable.**
+  Reading KTX2 dimensions depends on `KHRTextureBasisu.register()`, which
+  normally runs as a side effect of reading a file through `NodeIO` /
+  `WebIO`. A document compressed in memory and analyzed straight after never
+  triggered it, so the report showed no dimensions and 0 GPU memory.
+  `ktx2Compress` registers it itself.
+- **`export_stl` could call a part watertight when the geometry it wrote was
+  not.** Watertightness was measured per source mesh, so the seam between two
+  layer meshes of a layered or pillowed extrusion never counted. It is
+  measured on the merged, printed geometry now (`StlResult.topology`). The
+  forge's generator note, the tool description, the README and `llms.txt` no
+  longer say "watertight by construction" without qualification: a flat
+  single-layer forge is edge-closed, a layered one can have that seam, and a
+  beveled rim can self-intersect at a deeply concave corner, which no
+  edge-count check can see.
+- **The Studio at glbforge.dev/studio/ was a blank page for two days.** The
+  committed site build was made without `--base=/studio/`, so the page asked
+  for its bundle at a path that 404s. Underneath, a stale core build crashed
+  the Inspector, and reports replayed from IndexedDB could crash it again on
+  every load with no UI left to clear them. The site build is frozen by a
+  test, and stored reports carry a schema stamp and are dropped on mismatch.
+- **Eight CLI commands answered a malformed GLB with a bare `TypeError`.**
+  `Cannot read properties of undefined (reading 'buffer')`, with no file
+  name. They now report `<file> could not be parsed as glb: <reason>`, the
+  framing `inspect` and `diff` already used.
+- **A relative path given to the MCP server failed without saying where it
+  looked.** It resolves against the server process's own working directory,
+  which a host rarely pins to the project. The error now carries the resolved
+  path and the cwd.
+- **One `NaN` vertex component gave `inspect` a `NaN` centroid beside a clean
+  bounding box.** A vertex with any non-finite component is left out of the
+  extent entirely, so every field it feeds is finite or null.
+- **`extrude --json --matte` printed the per-pixel alpha channel**, turning a
+  15 KB result into megabytes of `"0": 0, "1": 0, …`. The matte summary is
+  printed; the mask is not.
+- **`glbforge scaffold`'s viewer failed its own `build`, and its install
+  step could install nothing.** The emitted app imported three's `KTX2Loader`
+  where drei's loader wants `three-stdlib`'s, which type-checks under `vite
+  build` and fails `tsc -b`. And inside an existing pnpm workspace a plain
+  `pnpm install` resolved to the outer workspace and exited 0 having
+  installed nothing; the printed next step is now `pnpm install
+  --ignore-workspace`.
+- `inspect_animation` called a closed-loop bob "root motion" and advised
+  stripping it. Root motion now means net travel: the root ends the clip more
+  than 1 mm from where it started, and the message carries the distance.
+- Clip ranges were reported with float32 noise (`1.2000000476837158`); the
+  IR rounds key-time ranges to microseconds.
 - **A texture that could not be decoded killed the tools that explain
   assets.** `ImageUtils.getSize` reads a DataView straight off an image
   header, so a truncated or corrupt embedded PNG threw `Offset is outside the
@@ -457,87 +765,6 @@
   `packages/core/src/harness/render.ts`) rather than an accident: the
   renderer is blind to minification aliasing a viewer would show, blunted by
   the decoder's 512px downscale and 2x supersampling.
-
-### Changed
-
-- **The public description now says what the tool is, not what it was.**
-  `glbforge.dev`, `site/llms.txt`, the root and per-package READMEs, the npm
-  `description` fields and `server.json` all described the 0.4-era product —
-  analyze, optimize, scaffold a viewer — with no mention of `inspect`,
-  `diff`, `ship`, USDZ, skinned assets, the open-model generators, or the
-  other 19 MCP tools added since. An agent asked "what is glbforge.dev"
-  answered from the conception, which is the one audience that cannot check.
-  The landing page now leads with the two jobs (the agent's eyes during
-  authoring, the gate before shipping), carries an *In the edit loop* section
-  with real `inspect` / `diff` output, states that "no visible loss" is a
-  measured SSIM, and ends with a **Where it is today** block: what ships, what
-  is deliberately out of scope, and the known gaps (USD composition arcs are
-  reported not resolved, LOD chains are not perceptually scored, no MCP
-  progress streaming). `llms.txt` gains the same gap list, the `ship` entry,
-  `inspect` / `diff` / `usage` commands, and an anchor to the branch rather
-  than a stale "as of v0.6.x". Latency claims are re-measured end-to-end
-  (~0.1 s for `inspect` on a 150k-triangle asset, ~0.8 s at 2M) instead of
-  quoting the topology pass alone, and the KTX2 GPU-memory figure reads 4-8x on
-  the public pages, matching `docs/BUDGETS.md` rather than the npm README's
-  bare 4x.
-- **Site and Studio palette moves from orange/amber to violet and blue.** One
-  token swap (`--accent` `#7c5cff`, `--accent-2` `#63b3ff`, cooled greys, a
-  blue-black ground) applied to all four static pages and
-  `packages/studio/src/styles.css`, so the Studio build in `site/studio/` was
-  regenerated (`pnpm --filter @glbforge/studio build:site`). Semantic colours
-  are unchanged where they carry meaning: emerald for a pass, amber for a
-  warning, red for a failure inside the Studio.
-- `srgbToLinear` / `linearToSrgb` are published from `@glbforge/core`
-  (`packages/core/src/color.ts`), replacing three private copies of the
-  transfer function.
-- **pnpm 12 and `pnpm/setup@v2`.** `pnpm/action-setup` is superseded by
-  `pnpm/setup`, which installs pnpm and the runtime in one step, caches the
-  store keyed on the lockfile, and runs the install itself: three workflow
-  steps become two in `ci.yml` and one in `action-selftest.yml`. `release.yml` keeps
-  `actions/setup-node` — npm OIDC trusted publishing needs the `.npmrc` its
-  `registry-url` writes, which `pnpm/setup` does not produce. The install stays an explicit
-    `pnpm install --frozen-lockfile` step: the released `v2` tag has no
-    `require-lockfile` input (that one is on the action's default branch), and
-    a plain install resolves from the registry when no lockfile is present.
-  - `pnpm/setup@v2` installs pnpm 11+ only, so `packageManager` moves from
-    `pnpm@10.15.1` to `pnpm@12.4.1`. `pnpm-lock.yaml` stays at
-    `lockfileVersion: '9.0'` and the diff is purely additive (+158 lines of
-    `configDependencies` / `packageManagerDependencies` metadata, 0 removed).
-  - pnpm 12 turns ignored build scripts from a warning into an error, and
-    keeps the decision in `pnpm-workspace.yaml` rather than `package.json`:
-    `allowBuilds: { esbuild: false }` records what pnpm 10 already did
-    silently. esbuild's binary comes from its `@esbuild/*` optional
-    dependency, so nothing needs the script — the Studio's Vite build is
-    unchanged.
-  - **Upgrading locally takes one command.** pnpm 10's `packageManager`
-    self-switch cannot bootstrap pnpm 11 or 12 on macOS arm64: it fetches
-    `@pnpm/macos-arm64`, which stopped publishing at 11.26.0 and whose 11.x
-    artifact is missing its binary (the failure mode `pnpm/setup@v2`'s release
-    notes describe). pnpm 12 ships as `@pnpm/exe.darwin-arm64` instead. Install
-    pnpm 11+ by any other route once — `npm install -g pnpm@12` — and the
-    `packageManager` pin governs from there. CI is unaffected: `pnpm/setup`
-    downloads the binary itself.
-- **Every GitHub Action dependency moves to its Node 24 major.** The Node 20
-  runtime is deprecated and the runner was already force-migrating these, so
-  the versions now say what actually runs. Workflows: `actions/checkout@v7`,
-  `actions/setup-node@v7`, `pnpm/action-setup@v6`. The **published action**
-  (`action.yml`), which runs on consumers' runners: `actions/cache@v6`,
-  `actions/upload-artifact@v7`, `actions/github-script@v9`,
-  `peter-evans/create-pull-request@v8`.
-  - **Self-hosted runners need Actions Runner 2.327.1 or later** to use the
-    GLBForge action from this version on; GitHub-hosted runners already
-    qualify. This is the only consumer-visible change — no input, output or
-    behaviour moves.
-  - Checked rather than assumed: `github-script@v9` breaks
-    `require('@actions/github')` and scripts that redeclare `getOctokit`; our
-    comment script uses neither (only `require('fs')`, `github.rest.*` and
-    `context`). `setup-node@v5+` caches automatically when `packageManager`
-    is set — ours already passes `cache: pnpm` explicitly and installs pnpm
-    first. `checkout@v7` blocks fork checkout for `pull_request_target` /
-    `workflow_run`, neither of which this repo uses.
-  - `pnpm/action-setup` now points users at a successor action
-    (`pnpm/setup`); staying on `action-setup` for now, that migration is its
-    own change.
 
 ## 0.8.0 — 2026-09-11 — inspect: the after-every-edit read for agents
 
