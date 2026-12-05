@@ -12,7 +12,7 @@ One file per pass in [`passes/`](passes/), append-only. A later pass changes
 a finding's state by writing its own heading for that id — the newest
 mention wins, and this index is regenerated from all of them.
 
-**24 open** · 39 closed · 53 passes
+**24 open** · 40 closed · 54 passes
 
 ## Open
 
@@ -62,7 +62,7 @@ mention wins, and this index is regenerated from all of them.
 | `L13` | fixed | USDZ export card omitted node animation, next to a card promising it | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L14` | fixed | `glbforge companion --hooks` existed only in the CHANGELOG | [2026-09-26](passes/2026-09-26-info.md) | [2026-09-26](passes/2026-09-26-info.md) |
 | `L15` | fixed | `glbforge scaffold`'s emitted viewer named none of the asset's mesh nodes, so hooking up one part needed a separate `inspect` call the tool never suggested | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) | [2026-09-26](passes/2026-09-26-rival-scaffold-node-names.md) |
-| `L18` | fixed | `optimize()`'s meshopt compression used `EncoderMethod.QUANTIZE` where `gltfpack` and gltf-transform's own CLI default to the smaller `FILTER` method, losing 12-34% raw bytes for free | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) |
+| `L18` | fixed | `optimize()`'s meshopt compression used `EncoderMethod.QUANTIZE` where `gltfpack` and gltf-transform's own CLI default to the smaller `FILTER` method, losing 12-34% raw bytes for free | [2026-09-23](passes/2026-09-23-rival-optimizer-comparison.md) | [2026-09-29](passes/2026-09-29-rival-meshopt-quantize-vs-filter.md) |
 | `L33` | fixed | `export_stl`/`detectGenerator`/README/`llms.txt` promised glbforge-extruded assets are "watertight by construction" unconditionally, including for beveled rims — the one case the mechanism they cite cannot fully guarantee | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) | [2026-09-24](passes/2026-09-24-rival-manifold-oracle.md) |
 | `L38` | fixed | a relative `path` misses silently against the MCP server's own cwd, and the error didn't say so | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) | [2026-09-25](passes/2026-09-25-mcp-relative-path-cwd.md) |
 | `L60` | fixed | `optimize()`'s explicit triangle target can silently miss by 10x on skinned meshes | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) | [2026-09-27](passes/2026-09-27-rival-skinned-lock-floor.md) |
@@ -86,6 +86,7 @@ mention wins, and this index is regenerated from all of them.
 | `L225` | fixed | `basisu`'s KTX2 output was actually its native `.basis` format, mislabeled — missing `-ktx2` flag | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
 | `L226` | fixed | `analyze()` silently read KTX2 textures as undecodable when the Document never passed through NodeIO/WebIO | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
 | `L227` | fixed | `estimateVram` priced every KTX2 texture at UASTC's bit rate, overstating ETC1S color maps by ~2x | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) | [2026-09-29](passes/2026-09-29-rival-basisu-ktx2-format.md) |
+| `L228` | fixed | the SSIM/render harness ignored `KHR_texture_transform` and could score a correct asset as ruined (or a wrong one as fine) | [2026-09-23](passes/2026-09-23-rival-optimizer-comparison.md) | [2026-09-23](passes/2026-09-23-rival-optimizer-comparison.md) |
 
 ## Roles
 
@@ -101,7 +102,7 @@ Least recently used first. A pass takes the top one — see
 | newcomer-to-new-code | 3 | [2026-09-29](passes/2026-09-29-newcomer-to-new-code-animate-skinned-usdz.md) |
 | saboteur | 3 | [2026-09-29](passes/2026-09-29-saboteur-cli-read-errors.md) |
 | integrator | 4 | [2026-09-30](passes/2026-09-30-integrator-atomic-output-writes.md) |
-| rival | 23 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
+| rival | 24 | [2026-10-01](passes/2026-10-01-rival-webp-vs-avif-textures.md) |
 
 ## Passes
 
@@ -145,6 +146,7 @@ Least recently used first. A pass takes the top one — see
 - **2026-09-24** — [2026-09-24-companion-hooks-npm-files](passes/2026-09-24-companion-hooks-npm-files.md) — *newcomer-to-new-code* — `b59f0d2` — `L205` fixed
 - **2026-09-23** — [2026-09-23-scaffold-ktx2-type-mismatch](passes/2026-09-23-scaffold-ktx2-type-mismatch.md) — *integrator* — `b59f0d2` — `L203` fixed, `L204` fixed
 - **2026-09-23** — [2026-09-23-roadmap-t7-stale](passes/2026-09-23-roadmap-t7-stale.md) — *archaeologist* — `b59f0d2` — `L202` fixed
+- **2026-09-23** — [2026-09-23-rival-optimizer-comparison](passes/2026-09-23-rival-optimizer-comparison.md) — *rival* — `b59f0d2` — `L18` open, `L228` fixed
 - **2026-09-23** — [2026-09-23-live-check-branch-coupling](passes/2026-09-23-live-check-branch-coupling.md) — *auditor* — `manual, from the maintainer's machine` — `L9` fixed
 - **2026-09-23** — [2026-09-23-gltf-path-traversal](passes/2026-09-23-gltf-path-traversal.md) — *saboteur* — `8495329` — `L10` fixed, `L11` fixed
 - **2026-09-23** — [2026-09-23-companion-reply-id](passes/2026-09-23-companion-reply-id.md) — *newcomer-to-new-code* — `56a5e59 (agent-loop/2026-09-21-bootstrap)` — nothing to fix

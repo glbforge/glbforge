@@ -15,6 +15,19 @@
   `EXT_meshopt_compression` decoder as before. Every optimized file's bytes
   change, so a pinned `sha256` of an earlier output will not match.
 
+### Fixed
+
+- **The verification renderer ignored `KHR_texture_transform`.** Tools that
+  atlas or tile textures (gltfpack among them) rely on that extension to say
+  which texel a UV samples, and a renderer that ignores it samples the wrong
+  one — so the SSIM gate, thumbnails and `verify` could score a correct asset
+  as ruined, or a wrong one as fine. The base-colour texture's offset,
+  rotation and scale are now applied the way the glTF spec composes them.
+  Pixels change only for assets that use the extension: none of the fixtures
+  or committed assets do, and the two calibration fixtures measure the same
+  SSIM before and after (0.9795 and 0.961, weakest view), so no profile
+  moves.
+
 ## 0.9.0 — 2026-12-04 — measurements that mean what they say, motion, and a subject lift
 
 Upgrade if you run the CLI or the MCP server on files you did not author:
