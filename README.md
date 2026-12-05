@@ -44,8 +44,11 @@ routes photographs to generators, and exports GLB / STL / USDZ.
   artwork (logos, wordmarks) this beats image-to-3D generation outright:
   ~1.5k tris vs ~2M, exact silhouette, original colors. `--bevel` adds a
   signage-style rounded rim (miter-limited, clamp-probed insets + a crack
-  stitching pass keep it watertight even on thin graffiti strokes; verified
-  0 boundary / 0 non-manifold edges on real logo fixtures). Photographic
+  stitching pass hold the edge count at 0 boundary / 0 non-manifold on real
+  logo fixtures even on thin graffiti strokes — but that edge count isn't a
+  full solid-validity check, and a beveled rim can still self-intersect at a
+  deeply concave silhouette corner; confirm a beveled STL slices cleanly
+  before printing). Photographic
   inputs are detected and routed to Meshy instead — or, with `--matte auto`,
   lifted off their background first (see below). Also exposed as the
   `extrude_image` MCP tool.
@@ -146,6 +149,16 @@ Measured on the included Meshy 7 fixture (4K textures, 1.99M tris):
 dedup → weld → meshopt-simplify to budget (error ladder) → fill missing
 normals → texture resize + WebP (normal maps near-lossless) → prune →
 EXT_meshopt_compression → **perceptual verification**.
+
+Compression is on by default, and the output needs a decoder wired in on the
+consuming side or it never renders: `<model-viewer>` and plain three.js
+`GLTFLoader` both throw `setMeshoptDecoder must be called before loading
+compressed files` on a `.web.glb` otherwise. `<model-viewer>`:
+`ModelViewerElement.meshoptDecoderLocation =
+'https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_decoder.js'`.
+three.js: `import { MeshoptDecoder } from 'meshoptimizer';
+gltfLoader.setMeshoptDecoder(MeshoptDecoder)`. `optimize`/`optimize_glb`
+report this in `hint`; `--no-compress` (`compress: false`) skips it.
 
 ### "No visible loss" is measured, not claimed
 

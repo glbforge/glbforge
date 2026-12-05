@@ -203,6 +203,31 @@ describe('optimize', () => {
     expect(summary.boundBy).toBe('budget');
     expect(summary.trianglesAfter).toBeLessThanOrEqual(5_000);
   }, 120_000);
+
+  it('compresses with meshopt\'s FILTER method, not the larger QUANTIZE default', async () => {
+    // meshopt({ level: 'medium' }) — gltf-transform's own default — picks
+    // EncoderMethod.QUANTIZE, which never reorders or filter-encodes
+    // attributes; only 'high' applies EncoderMethod.FILTER (octahedral for
+    // normals, exponential elsewhere), which measured 12-33% smaller on raw
+    // GLB bytes across three real assets with zero SSIM cost. The two modes
+    // produce byte-identical accessor data but a different bufferViews[].
+    // extensions.EXT_meshopt_compression.filter in the written glTF JSON, so
+    // that field is the stable, black-box signature of which one ran.
+    const doc = makeBumpySphere(24, 32);
+    const profile = getProfile('mobile-hero');
+    await optimize(doc, { profile, compress: true, textures: false, verify: false });
+
+    const { createNodeIO } = await import('../src/io.js');
+    const bytes = await (await createNodeIO()).writeBinary(doc);
+    const jsonLength = new DataView(bytes.buffer, bytes.byteOffset + 12, 8).getUint32(0, true);
+    const json = JSON.parse(Buffer.from(bytes.buffer, bytes.byteOffset + 20, jsonLength).toString('utf8'));
+    const filters = (json.bufferViews ?? [])
+      .map((bv: { extensions?: { EXT_meshopt_compression?: { filter?: string } } }) =>
+        bv.extensions?.EXT_meshopt_compression?.filter)
+      .filter(Boolean);
+
+    expect(filters).toContain('OCTAHEDRAL');
+  });
 });
 
 describe('extrudeImage', () => {
@@ -520,6 +545,35 @@ describe('ktx2', () => {
     expect(result.textures[0].width).toBe(64);
     expect(result.textures[0].vramBytes).toBeLessThan(64 * 64 * 4);
   }, 60_000);
+
+  it('estimates a normal map\'s KTX2 VRAM at ~2x a same-size color map\'s: ktx2Compress picks UASTC for one, ETC1S for the other', async () => {
+    const { detectKtx2Encoder, ktx2Compress } = await import('../src/index.js');
+    const encoder = await detectKtx2Encoder();
+    if (!encoder) return; // encoder CLI not installed — skip silently
+
+    const sharp = (await import('sharp')).default;
+    const rgba = Buffer.alloc(64 * 64 * 4);
+    for (let i = 0; i < 64 * 64; i++) {
+      rgba[i * 4] = i % 256; rgba[i * 4 + 1] = (i * 7) % 256;
+      rgba[i * 4 + 2] = 90; rgba[i * 4 + 3] = 255;
+    }
+    const png = new Uint8Array(await sharp(rgba, { raw: { width: 64, height: 64, channels: 4 } }).png().toBuffer());
+
+    const doc = makeDirtyQuad();
+    const colorTex = doc.createTexture('albedo').setImage(png).setMimeType('image/png');
+    const normalTex = doc.createTexture('normal').setImage(png).setMimeType('image/png');
+    const material = doc.createMaterial('m').setBaseColorTexture(colorTex).setNormalTexture(normalTex);
+    doc.getRoot().listMeshes()[0].listPrimitives()[0].setMaterial(material);
+
+    await ktx2Compress(doc, { maxSize: 2048, encoder });
+
+    const result = analyze(doc, { profile: getProfile('mobile-hero'), topology: false });
+    const albedo = result.textures.find((t) => t.name === 'albedo')!;
+    const normal = result.textures.find((t) => t.name === 'normal')!;
+    // ETC1S (color) transcodes to ~4bpp, UASTC (normal, chosen for quality
+    // in ktx2.ts) to ~8bpp — same pixel dimensions, ~2x the estimated VRAM.
+    expect(normal.vramBytes).toBeCloseTo(albedo.vramBytes * 2, -1);
+  }, 60_000);
 });
 
 describe('toStl', () => {
@@ -535,12 +589,50 @@ describe('toStl', () => {
     const png = await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer();
     const { doc } = await extrudeImage(new Uint8Array(png), { texture: false });
 
-    const { stl, triangles, sizeMm } = toStl(doc, { targetSizeMm: 50 });
+    const { stl, triangles, sizeMm, topology } = toStl(doc, { targetSizeMm: 50 });
     // Binary STL: 80B header + u32 count + 50B per triangle.
     expect(stl.byteLength).toBe(84 + triangles * 50);
     const count = new DataView(stl.buffer).getUint32(80, true);
     expect(count).toBe(triangles);
     expect(Math.max(...sizeMm)).toBeCloseTo(50, 1);
+    expect(topology.watertight).toBe(true);
+    expect(topology.boundaryEdges).toBe(0);
+    expect(topology.nonManifoldEdges).toBe(0);
+  });
+
+  it('catches a seam between layer meshes that a per-mesh check cannot see', async () => {
+    // Each color layer of a layered/pillowed extrusion is its own mesh
+    // (analyze()'s topology welds and counts edges per primitive, so a seam
+    // between two meshes never registers there — see the layered-extrusion
+    // describe block below, which is watertight by that same per-mesh
+    // measure precisely because this combination isn't exercised). Merged
+    // and world-transformed the way toStl() actually writes it, this
+    // specific combination (>=2 layers, pillow>0) leaves a non-manifold
+    // seam; toStl()'s own topology is what has to catch it.
+    const { extrudeImage, toStl, analyze, getProfile } = await import('../src/index.js');
+    const sharp = (await import('sharp')).default;
+    const size = 96;
+    const rgba = Buffer.alloc(size * size * 4);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      if (x > 8 && x < 88 && y > 8 && y < 88) {
+        rgba[i] = 220; rgba[i + 1] = 40; rgba[i + 2] = 40; rgba[i + 3] = 255;
+        if (Math.hypot(x - 48, y - 48) < 20) { rgba[i] = 40; rgba[i + 1] = 60; rgba[i + 2] = 220; }
+      }
+    }
+    const png = await sharp(rgba, { raw: { width: size, height: size, channels: 4 } }).png().toBuffer();
+    const { doc } = await extrudeImage(new Uint8Array(png), { layers: 2, pillow: 0.03, texture: false });
+
+    // The per-mesh check (what export_stl used before this fix) misses it.
+    const legacy = analyze(doc, { profile: getProfile('mobile-hero') }).geometry.topology!;
+    expect(legacy.boundaryEdges).toBe(0);
+    expect(legacy.nonManifoldEdges).toBe(0);
+
+    // toStl()'s own topology, measured on the merged geometry it writes,
+    // catches it.
+    const { topology } = toStl(doc, { targetSizeMm: 70 });
+    expect(topology.nonManifoldEdges).toBeGreaterThan(0);
+    expect(topology.watertight).toBe(false);
   });
 });
 

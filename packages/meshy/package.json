@@ -1,6 +1,6 @@
 {
   "name": "@glbforge/meshy",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -39,7 +39,14 @@
     "meshopt",
     "draco",
     "ai",
-    "webgl"
+    "webgl",
+    "image-to-3d",
+    "text-to-3d",
+    "hunyuan3d",
+    "trellis",
+    "triposr",
+    "fal",
+    "ai-3d-generation"
   ],
   "repository": {
     "type": "git",
