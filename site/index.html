@@ -46,7 +46,7 @@
     nav { display: flex; align-items: center; gap: 22px; padding: 18px 0; flex-wrap: wrap; }
     .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
     .brand { font-weight: 800; font-size: 18px; color: var(--text); }
-    nav .links { margin-left: auto; display: flex; gap: 18px; font-size: 14px; }
+    nav .links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; }
 
     .hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 36px; align-items: center; padding: 48px 0 30px; }
     @media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
@@ -180,7 +180,7 @@
             "name": "How can I turn a logo or PNG image into a watertight 3D model for printing?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "GLBForge forges 2D artwork into 3D deterministically, with no AI model and no credits: npx glbforge extrude logo.png --layers auto --pillow. It traces the silhouette exactly, stacks flat colours into layered depth, adds pillow/emboss relief and bevels, and the output is verified watertight (0 boundary and 0 non-manifold edges), so it exports straight to STL for 3D printing. A photo of an object on a plain background works too — --matte auto lifts the subject first."
+              "text": "GLBForge forges 2D artwork into 3D deterministically, with no AI model and no credits: npx glbforge extrude logo.png --layers auto --pillow 0.03. It traces the silhouette exactly, stacks flat colours into layered depth, and adds pillow/emboss relief and bevels. A single-layer forge is one closed shell (0 boundary and 0 non-manifold edges). npx glbforge stl exports it scaled to millimetres and reports watertightness measured on the geometry it writes; a multi-layer piece can have a seam between layers that a slicer repairs. A photo of an object on a plain background works too — --matte auto lifts the subject first."
             }
           },
           {
@@ -441,7 +441,7 @@ Shells 1 → 44: 43 new separate pieces.
         </div>
         <div class="card">
           <h3>How do I turn a logo or PNG into a watertight 3D model for printing?</h3>
-          <p><code>npx glbforge extrude logo.png --layers auto --pillow</code> — exact silhouette, layered colours, pillow/emboss relief, deterministic and free. The output is verified watertight (0 boundary, 0 non-manifold edges), so it exports straight to STL. <code>--matte auto</code> lifts a subject off a plain photo background first.</p>
+          <p><code>npx glbforge extrude logo.png --layers auto --pillow 0.03</code> — exact silhouette, layered colours, pillow/emboss relief, deterministic and free. A single-layer forge is one closed shell (0 boundary, 0 non-manifold edges). <code>npx glbforge stl</code> exports it in millimetres and reports watertightness measured on the geometry it writes; a multi-layer piece can have a seam between layers that a slicer repairs. <code>--matte auto</code> lifts a subject off a plain photo background first.</p>
         </div>
         <div class="card">
           <h3>What's an alternative to gltfpack, with a quality check?</h3>
