@@ -184,6 +184,14 @@ async function facts(core) {
   for (const v of serverVersions) {
     if (v !== version) gate('server.json', `declares ${v}, the packages are at ${version} — the MCP registry entry would publish the wrong version`);
   }
+  // The registry rejects a description over 100 characters, and it only says
+  // so at publish time — after the tag, when the packages are already out.
+  // 0.9.0 found this the hard way: the text was lengthened in September and
+  // nothing validated it until the registry returned a 422.
+  const SERVER_DESCRIPTION_MAX = 100;
+  if ((server.description ?? '').length > SERVER_DESCRIPTION_MAX) {
+    gate('server.json', `description is ${server.description.length} characters; the MCP registry accepts at most ${SERVER_DESCRIPTION_MAX} and would reject the entry at publish time`);
+  }
 
   const changelog = await read('CHANGELOG.md');
   if (!new RegExp(`^##\\s+(\\[?${version.replace(/\./g, '\\.')}\\]?|Unreleased)`, 'm').test(changelog)) {
