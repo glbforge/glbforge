@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, cloud, detectBackend, getBackend, restoreLocal, type AssetDetail, type AssetSummary, type CloudUser } from './api';
+import { api, cloud, detectBackend, getBackend, rasterizeForGeneration, restoreLocal, type AssetDetail, type AssetSummary, type CloudUser } from './api';
+import { generationName } from './generation';
 import { AssetRail } from './components/AssetRail';
 import { Viewport } from './components/Viewport';
 import { Inspector } from './components/Inspector';
@@ -95,7 +96,7 @@ export default function App() {
           if (st.status === 'SUCCEEDED') {
             setTasks((prev) => prev.map((t) => t.taskId === task.taskId ? { ...t, status: 'IMPORTING', progress: 100 } : t));
             const asset = localMode
-              ? await api.upload(`meshy-${task.taskId.slice(0, 8)}.glb`, await cloud.genFileBytes(task.taskId), 'mobile-hero')
+              ? await api.upload(`${generationName(task.kind, task.taskId)}.glb`, await cloud.genFileBytes(task.taskId), 'mobile-hero')
               : await api.meshyImport(task.kind, task.taskId);
             setTasks((prev) => prev.filter((t) => t.taskId !== task.taskId));
             await refresh(asset.id);
@@ -111,14 +112,16 @@ export default function App() {
     return () => clearInterval(timer);
   }, [tasks, refresh]);
 
-  const generate = useCallback(async (name: string, bytes: ArrayBuffer, mime: string, pbr: boolean, provider = 'meshy') => {
+  const generate = useCallback(async (name: string, source: ArrayBuffer, sourceMime: string, pbr: boolean, provider = 'meshy') => {
     setError(null);
     try {
+      if (getBackend() === 'local' && !cloudAuth.user) {
+        location.href = cloud.loginUrl('github');
+        return;
+      }
+      // The generators take raster input; an SVG goes as a PNG of itself.
+      const { bytes, mime } = await rasterizeForGeneration({ name, bytes: source, mime: sourceMime });
       if (getBackend() === 'local') {
-        if (!cloudAuth.user) {
-          location.href = cloud.loginUrl('github');
-          return;
-        }
         const { taskId, kind } = await cloud.genImage(bytes, mime, pbr, provider);
         setTasks((prev) => [...prev, { taskId, kind, name, progress: 0, status: 'PENDING' }]);
         void refreshCloud();
@@ -154,10 +157,10 @@ export default function App() {
     }
   }, [refresh]);
 
-  const reimport = useCallback(async (taskId: string) => {
+  const reimport = useCallback(async (taskId: string, kind: string) => {
     await run(`re-importing ${taskId.slice(0, 8)}`, async () => {
       const bytes = await cloud.genFileBytes(taskId);
-      return api.upload(`meshy-${taskId.slice(0, 8)}.glb`, bytes, 'mobile-hero');
+      return api.upload(`${generationName(kind, taskId)}.glb`, bytes, 'mobile-hero');
     });
   }, [run]);
 
