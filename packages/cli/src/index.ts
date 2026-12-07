@@ -287,6 +287,13 @@ program
   });
 
 /** `--matte-tolerance 30` pins a value; `auto` sweeps for one; absent = the default. */
+/** The error for a `--model` fal.ai does not serve. TripoSR gets its own line:
+ *  it was a valid choice through 0.9.0, and "unknown" would read as a typo. */
+const unknownFalModel = (name: string, extra = ''): string =>
+  name === 'triposr'
+    ? `TripoSR is no longer available: fal.ai stopped hosting it. Use --model hunyuan or trellis${extra ? ' (or meshy)' : ''}.`
+    : `Unknown model "${name}" (hunyuan | trellis${extra})`;
+
 const matteTuning = (value: number | 'auto' | undefined) =>
   value === 'auto' ? { tune: true } : value !== undefined ? { tolerance: value } : {};
 
@@ -413,7 +420,7 @@ program
   .option('-p, --profile <name>', `budget profile: ${Object.keys(PROFILES).join(' | ')} (pin a version: mobile-hero@1)`, 'mobile-hero')
   .option('-o, --out <file>', 'output path (default: <input>.web.glb)')
   .option('--prefer <route>', 'force image routing: forge | gen')
-  .option('--model <name>', 'generator for photos: hunyuan | trellis | triposr | meshy', 'hunyuan')
+  .option('--model <name>', 'generator for photos: hunyuan | trellis | meshy', 'hunyuan')
   .option('--ktx2', 'KTX2 textures (GPU-resident)')
   .option('--lods <targets>', 'LOD chain triangle targets, e.g. 40000,10000')
   .option('--no-verify', 'skip perceptual verification of the optimization')
@@ -520,7 +527,7 @@ program
 
     const { FAL_MODELS, FalClient } = await import('@glbforge/meshy');
     const model = FAL_MODELS[opts.model as keyof typeof FAL_MODELS];
-    if (!model) throw new Error(`Unknown model "${opts.model}"`);
+    if (!model) throw new Error(unknownFalModel(opts.model, ' | meshy'));
     const ext = input.toLowerCase().split('.').pop() ?? '';
     const mime = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[ext];
     const fal = new FalClient();
@@ -546,9 +553,9 @@ program
 
 program
   .command('gen')
-  .description('Image → true 3D via open models on fal.ai (Hunyuan3D, TRELLIS, TripoSR). Needs FAL_KEY.')
+  .description('Image → true 3D via open models on fal.ai (Hunyuan3D, TRELLIS). Needs FAL_KEY.')
   .argument('<image>', 'path to the source image')
-  .option('--model <name>', 'hunyuan | trellis | triposr', 'hunyuan')
+  .option('--model <name>', 'hunyuan | trellis', 'hunyuan')
   .option('--no-texture', 'geometry only (faster; Hunyuan skips its paint stage)')
   .option('-o, --out <file>', 'output GLB path', 'gen-output.glb')
   .option('--optimize', 'run glbforge optimize on the result')
@@ -556,7 +563,7 @@ program
   .action(async (image: string, opts: { model: string; out: string; optimize?: boolean; profile: string; texture: boolean }) => {
     const { FAL_MODELS, FalClient } = await import('@glbforge/meshy');
     const model = FAL_MODELS[opts.model as keyof typeof FAL_MODELS];
-    if (!model) throw new Error(`Unknown model "${opts.model}" (hunyuan | trellis | triposr)`);
+    if (!model) throw new Error(unknownFalModel(opts.model));
     const ext = image.toLowerCase().split('.').pop() ?? '';
     const mime = ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' } as Record<string, string>)[ext];
     if (!mime) throw new Error(`Unsupported image extension ".${ext}"`);

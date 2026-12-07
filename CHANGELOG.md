@@ -2,10 +2,24 @@
 
 ## Unreleased
 
+### Removed
+
+- **TripoSR is gone from every surface that offered it.** fal.ai stopped
+  hosting `fal-ai/triposr`: a submit now answers 404 `Application "triposr"
+  not found`, so `glbforge gen --model triposr`, `ship --model triposr`, the
+  MCP's `generate_image_to_3d` with `model: "triposr"` and the hosted Studio's
+  "TripoSR — fastest" option could only fail. The model is removed from
+  `FAL_MODELS` in `@glbforge/meshy`, from the CLI and MCP model lists (the
+  MCP's input schema now accepts `hunyuan | trellis`), from the hosted
+  worker's provider list and prices, and from the docs. The CLI says why when
+  asked for it by name. Hunyuan3D-2 and TRELLIS are unchanged. `detectGenerator`
+  still recognises a Tripo-family export: that is about files, not about what
+  can be generated.
+
 ### Changed
 
 - **Meshy generation moves to Meshy API v2.** Meshy has announced that every
-  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r5`)
+  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r6`)
   and `@glbforge/meshy` create image-to-3D, remesh and retexture tasks under
   `/openapi/v2/`, read the balance from `/openapi/v2/balance`, and read every
   task through v2's single route, `/openapi/v2/tasks/{id}`. Meshy documents
@@ -29,6 +43,11 @@
   - Not moved: `glbforge meshy text` and MCP `meshy_create_task` with
     `kind: "text-to-3d"` still use the two-step `mode: preview | refine`
     request, which Meshy retires on the same date.
+
+- **The hosted API answers 502, not 500, when a provider will not take a
+  generation**, and the message says the credits were not charged (they were
+  already returned before 0.9.0; only the status and wording change). An
+  empty or over-12 MB image is a 400.
 
 - **`optimize` compresses geometry harder.** Meshopt compression moves from
   gltf-transform's `medium` level (plain quantization) to `high` (filtered —

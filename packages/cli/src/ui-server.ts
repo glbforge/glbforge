@@ -241,7 +241,7 @@ export async function startUiServer(opts: {
       available: !!process.env.MESHY_API_KEY || !!process.env.FAL_KEY,
       generators: {
         meshy: !!process.env.MESHY_API_KEY,
-        ...(process.env.FAL_KEY ? { hunyuan: true, trellis: true, triposr: true } : {}),
+        ...(process.env.FAL_KEY ? { hunyuan: true, trellis: true } : {}),
       },
     }),
   );

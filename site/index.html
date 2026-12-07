@@ -140,7 +140,7 @@
           "Forge logos, PNGs and SVGs into watertight 3D for the web or 3D printing (STL), deterministically and free",
           "Inspect and diff meshes for AI agents in the authoring loop",
           "MCP server in the official registry for Claude Code, Cursor and other agents",
-          "Route photographic images to generators (Meshy, Hunyuan3D-2, TRELLIS, TripoSR) and make the result web-ready"
+          "Route photographic images to generators (Meshy, Hunyuan3D-2, TRELLIS) and make the result web-ready"
         ],
         "author": { "@type": "Organization", "name": "GLBForge" },
         "sameAs": [
@@ -270,7 +270,7 @@
         <div class="card"><h3><span class="ico">▦</span>Analyze</h3><p>Lighthouse-style report card: triangle/file/texture/GPU-memory budgets, welded-space topology, named lint rules with fixes. Exits non-zero over budget — it drops into CI like a linter.</p></div>
         <div class="card"><h3><span class="ico">⚒</span>Optimize</h3><p>Weld → simplify to budget → smooth normals → WebP or KTX2 textures (4–8× less GPU memory) → meshopt compression → LOD chains. Typically 90%+ smaller, with the visual loss measured rather than claimed.</p></div>
         <div class="card"><h3><span class="ico">◆</span>Forge</h3><p>Logos, wordmarks, SVGs → watertight 3D, no AI and no credits. Exact silhouette, layered colours (<code>--layers auto</code> measures the artwork first), pillow/emboss relief, bevels, enamel/chrome/neon/acrylic/rubber presets. <code>--matte auto</code> lifts a subject off a plain background first, so a photo forges as a sticker. Watertight, so it prints.</p></div>
-        <div class="card"><h3><span class="ico">⎔</span>Generate</h3><p>For photographic subjects: Meshy 7, plus open weights on fal.ai GPU inference — Hunyuan3D-2, TRELLIS, TripoSR. Bring your own key; every generation lands already analyzed and one step from web-ready.</p></div>
+        <div class="card"><h3><span class="ico">⎔</span>Generate</h3><p>For photographic subjects: Meshy 7, plus open weights on fal.ai GPU inference — Hunyuan3D-2 and TRELLIS. Bring your own key; every generation lands already analyzed and one step from web-ready.</p></div>
         <div class="card"><h3><span class="ico">⬇</span>Export</h3><p>Web-ready GLB, print-ready STL (mm-scaled, watertightness verdict), and USDZ for iOS AR Quick Look — binary crate written in pure TypeScript, UsdPreviewSurface materials, UsdSkel skeletons and blend shapes, and node animation as xform time samples so a baked clip plays in AR. Plus a React Three Fiber viewer scaffold with LOD switching.</p></div>
         <div class="card"><h3><span class="ico">✓</span>Budgets as contracts</h3><p><code>mobile-hero</code>, <code>desktop-hero</code>, <code>product-configurator</code> — opinionated, <a href="/budgets/">versioned caps with a published methodology</a>; pin <code>mobile-hero@1</code> in CI and it never moves under you.</p></div>
         <div class="card"><h3><span class="ico">⛭</span>Animated assets</h3><p>Skinned meshes and morph targets simplify bone-aware: the simplifier sees skin weights and morph deltas as attributes, dominant-joint boundaries are locked, and skins, inverse bind matrices and clips survive — into GLB and into UsdSkel.</p></div>
@@ -393,7 +393,7 @@ Shells 1 → 44: 43 new separate pieces.
             <li><code>optimize</code> with SSIM-gated fidelity</li>
             <li><code>ship</code>: one call, any input, budget-gated</li>
             <li>forge (2D → watertight 3D, <code>--matte auto</code> lifts a subject off its background), STL, USDZ</li>
-            <li>generation: Meshy 7, Hunyuan3D-2, TRELLIS, TripoSR</li>
+            <li>generation: Meshy 7, Hunyuan3D-2, TRELLIS</li>
             <li>skinned + morph-target assets, end to end</li>
             <li><code>animate</code>: looping motion without a rig, into GLB and USDZ</li>
             <li>reading GLB, glTF, USDZ, USDA and USDC — pure TypeScript, no Pixar runtime</li>

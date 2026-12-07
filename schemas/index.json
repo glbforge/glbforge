@@ -144,7 +144,7 @@
       "readOnly": false
     },
     "generate_image_to_3d": {
-      "description": "True volumetric 3D from a single image via open models on fal.ai GPU inference (needs FAL_KEY — check capabilities first): hunyuan (Hunyuan3D-2, highest quality), trellis (balanced), triposr (fastest). Cheaper than Meshy for most subjects; use Meshy for the richest PBR texturing. Returns a request id — poll generation_status, then download.",
+      "description": "True volumetric 3D from a single image via open models on fal.ai GPU inference (needs FAL_KEY — check capabilities first): hunyuan (Hunyuan3D-2, highest quality), trellis (balanced, faster). Cheaper than Meshy for most subjects; use Meshy for the richest PBR texturing. Returns a request id — poll generation_status, then download.",
       "input": "generate_image_to_3d.input.json",
       "output": "generate_image_to_3d.output.json",
       "readOnly": false

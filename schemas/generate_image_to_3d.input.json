@@ -13,8 +13,7 @@
       "type": "string",
       "enum": [
         "hunyuan",
-        "trellis",
-        "triposr"
+        "trellis"
       ],
       "default": "hunyuan"
     }
