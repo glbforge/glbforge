@@ -161,7 +161,7 @@ export function registerMeshyCommands(
     .action(async (taskId: string, style: string, opts: { pbr?: boolean; out: string }) => {
       const client = new MeshyClient();
       const id = await client.createRetexture({
-        input_task_id: taskId, text_style_prompt: style, enable_pbr: opts.pbr,
+        input_task_id: taskId, texture_prompt: style, enable_pbr: opts.pbr,
       });
       console.log(`  task ${id}`);
       const task = await client.waitForTask('retexture', id, { onProgress: progressLine });

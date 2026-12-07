@@ -1,4 +1,4 @@
-/** Task families have different endpoint roots/versions on the Meshy API. */
+/** Task families: each has its own create endpoint; v2 reads them all through one route. */
 export type TaskKind = 'text-to-3d' | 'image-to-3d' | 'remesh' | 'retexture';
 
 export type TaskStatus =
@@ -14,20 +14,51 @@ export interface ModelUrls {
   usdz?: string;
   obj?: string;
   mtl?: string;
+  stl?: string;
+  '3mf'?: string;
 }
 
+/** Texture models API v2 accepts. A textured request must name one. */
+export type TextureModel = 'meshy-7' | 'meshy-n1' | 'meshy-6-lite';
+
+/** Output formats. v2 generates only GLB unless `target_formats` asks for more. */
+export type TargetFormat = 'glb' | 'obj' | 'fbx' | 'stl' | 'usdz' | '3mf';
+
+export interface MeshyTaskError {
+  message?: string;
+  /** v2: the error family, e.g. `invalid_input`, `timeout`. */
+  type?: string;
+  /** v2: the specific error, e.g. `moderation_blocked`. */
+  code?: string | null;
+  doc_url?: string | null;
+}
+
+/**
+ * A task as this client returns it. API v2 nests a task's results under
+ * `output`; `getTask` lifts them to the top level, where v1 had them, so
+ * `model_urls` reads the same whichever API version created the task. v2's
+ * `input` (an echo of the request, data-URI image included) is not carried.
+ */
 export interface MeshyTask {
   id: string;
+  /** v2 task type, e.g. `image-to-3d`, `text-to-3d-preview`, `remesh`. */
+  type?: string;
   status: TaskStatus;
   /** 0-100 */
   progress: number;
   model_urls?: ModelUrls;
-  texture_urls?: Array<Record<string, string>>;
-  thumbnail_url?: string;
-  task_error?: { message?: string } | null;
+  /** One entry per material; a map Meshy did not produce is null. */
+  texture_urls?: Array<Record<string, string | null>>;
+  thumbnail_url?: string | null;
+  /** Null unless the task FAILED. */
+  task_error?: MeshyTaskError | null;
+  /** Meshy credits the task used; 0 for a failed task. */
+  consumed_credits?: number;
+  /** Unix milliseconds. v2 reports the three below as null until set. */
   created_at?: number;
-  started_at?: number;
-  finished_at?: number;
+  started_at?: number | null;
+  finished_at?: number | null;
+  expires_at?: number | null;
 }
 
 export interface TextTo3DPreviewParams {
@@ -52,11 +83,17 @@ export interface ImageTo3DParams {
   ai_model?: string;
   topology?: 'quad' | 'triangle';
   target_polycount?: number;
-  symmetry_mode?: 'off' | 'auto' | 'on';
   should_remesh?: boolean;
   should_texture?: boolean;
+  /** Required by v2 when texturing; the client sends `meshy-7` if you leave it out. */
+  texture_model?: TextureModel;
   enable_pbr?: boolean;
   texture_prompt?: string;
+  /** Texture from a reference image instead of `texture_prompt` (not both). */
+  texture_image_url?: string;
+  pose_mode?: 'a-pose' | 't-pose';
+  /** Defaults to `['glb']` on v2 (v1 generated every format). */
+  target_formats?: TargetFormat[];
 }
 
 export interface WaitOptions {
@@ -71,20 +108,30 @@ export interface RemeshParams {
   /** Finished task to remesh (or provide model_url). */
   input_task_id?: string;
   model_url?: string;
-  target_formats?: Array<'glb' | 'fbx' | 'obj' | 'usdz' | 'stl' | 'blend'>;
+  /** Defaults to `['glb']` on v2. */
+  target_formats?: Array<TargetFormat | 'blend'>;
   topology?: 'quad' | 'triangle';
   target_polycount?: number;
-  resize_height?: number;
-  origin_at?: 'bottom' | 'center';
+  /** 1 (ultra) to 4 (low); when set, Meshy ignores `target_polycount`. */
+  decimation_mode?: 1 | 2 | 3 | 4;
 }
 
 export interface RetextureParams {
   /** Finished task to retexture (or provide model_url). */
   input_task_id?: string;
   model_url?: string;
-  /** Describe the new look, e.g. "weathered bronze statue". */
-  text_style_prompt?: string;
-  image_style_url?: string;
-  enable_original_uv?: boolean;
+  /** Describe the new look, e.g. "weathered bronze statue". One of this or `texture_image_url`. */
+  texture_prompt?: string;
+  texture_image_url?: string;
+  /** Required by v2; the client sends `meshy-7` if you leave it out. */
+  texture_model?: TextureModel;
+  uv_mode?: 'auto' | 'preserve' | 'regenerate';
   enable_pbr?: boolean;
+  target_formats?: TargetFormat[];
+  /** @deprecated v1 name; sent as `texture_prompt`. */
+  text_style_prompt?: string;
+  /** @deprecated v1 name; sent as `texture_image_url`. */
+  image_style_url?: string;
+  /** @deprecated v1 name; `true` is sent as `uv_mode: 'preserve'`. */
+  enable_original_uv?: boolean;
 }

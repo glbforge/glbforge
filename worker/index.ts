@@ -202,7 +202,42 @@ async function refundTask(db: D1Database, taskId: string, uid: string): Promise<
 const REFUNDED = 'generation failed — your credits were refunded';
 
 // --- meshy proxy -------------------------------------------------------------
+// Meshy API v2. v1 stops working on 2027-03-15 (docs.meshy.ai/en/api/deprecations).
 const MESHY = 'https://api.meshy.ai';
+// v2 refuses a textured request that names no texture model (400), where v1
+// picked one itself. `meshy-7` is the model Meshy's own v2 example and price
+// table use, and it takes `enable_pbr` (`meshy-n1` answers 400 to that).
+const MESHY_TEXTURE_MODEL = 'meshy-7';
+
+/**
+ * The slice of a Meshy task this worker reads. v2 moved results under
+ * `output`; a v1 read has `model_urls` at the top level. `status`, `progress`
+ * and `task_error.message` are in the same place on both.
+ */
+interface MeshyTask {
+  status?: string;
+  progress?: number;
+  task_error?: { message?: string } | null;
+  output?: { model_urls?: { glb?: string } | null } | null;
+  model_urls?: { glb?: string } | null;
+}
+const meshyGlbUrl = (task: MeshyTask): string | undefined =>
+  task.output?.model_urls?.glb ?? task.model_urls?.glb ?? undefined;
+
+/**
+ * Read one task. v2 has a single read route for every task type, and Meshy
+ * documents that it serves ids created on v1 — which is every row written
+ * before rev r5. That claim was checked against the docs, not a live key, so
+ * a 404 there is retried once on the v1 route those rows were created under.
+ * Meshy keeps a finished task for 3 days: the retry has nothing left to find
+ * a few days after r5 deploys, and must go before v1 does.
+ */
+async function meshyTask(env: Env, taskId: string): Promise<Response> {
+  const res = await meshy(env, 'GET', `/openapi/v2/tasks/${taskId}`);
+  if (res.status !== 404) return res;
+  const v1 = await meshy(env, 'GET', `/openapi/v1/image-to-3d/${taskId}`);
+  return v1.ok ? v1 : res;
+}
 async function meshy(env: Env, method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(MESHY + path, {
     method,
@@ -301,7 +336,7 @@ export default {
       // ---- auth (provider-aware: github | google) ----
       if (path === '/api/auth/providers') {
         return json({
-          rev: 'r4', // bump on worker changes to verify what's deployed
+          rev: 'r5', // bump on worker changes to verify what's deployed
           github: !!env.GITHUB_CLIENT_ID,
           google: !!env.GOOGLE_CLIENT_ID,
           generators: {
@@ -427,7 +462,7 @@ export default {
           // Upstream kill-switch: stop selling what we can't deliver.
           // Fails closed: an error from the balance call has no `balance`, and
           // `undefined < floor` is false — which used to read as "plenty".
-          const balanceRes = await meshy(env, 'GET', '/openapi/v1/balance');
+          const balanceRes = await meshy(env, 'GET', '/openapi/v2/balance');
           const body = (await balanceRes.json().catch(() => null)) as { balance?: unknown } | null;
           const balance = balanceRes.ok ? body?.balance : undefined;
           if (typeof balance !== 'number' || !(balance >= MESHY_BALANCE_FLOOR)) {
@@ -455,14 +490,19 @@ export default {
           const dataUri = `data:${mime};base64,${btoa(b64)}`;
           let taskId: string, kind: string;
           if (provider === 'meshy') {
-            const createRes = await meshy(env, 'POST', '/openapi/v1/image-to-3d', {
+            const createRes = await meshy(env, 'POST', '/openapi/v2/image-to-3d', {
               image_url: dataUri,
               should_texture: true,
+              texture_model: MESHY_TEXTURE_MODEL,
               enable_pbr: url.searchParams.get('pbr') === 'true',
             });
-            const created = (await createRes.json()) as { result?: string; message?: string };
-            if (!created.result) throw new Error(created.message ?? 'Meshy refused the task');
-            taskId = created.result;
+            // v2 answers 202 with the whole task (its id under `id`, where v1
+            // sent `{ result: id }`); a refusal is `{ type, code, message }`.
+            const created = (await createRes.json()) as { id?: unknown; message?: string };
+            if (!createRes.ok || typeof created.id !== 'string' || !created.id) {
+              throw new Error(created.message ?? 'Meshy refused the task');
+            }
+            taskId = created.id;
             kind = 'image-to-3d';
           } else {
             const model = FAL_MODELS[provider];
@@ -556,11 +596,8 @@ export default {
           return new Response(glb.body, { headers: { 'content-type': 'model/gltf-binary' } });
         }
 
-        const taskRes = await meshy(env, 'GET', `/openapi/v1/${owned.kind}/${taskId}`);
-        const task = (await taskRes.json().catch(() => null)) as {
-          status?: string; progress?: number;
-          task_error?: { message?: string }; model_urls?: { glb?: string };
-        } | null;
+        const taskRes = await meshyTask(env, taskId);
+        const task = (await taskRes.json().catch(() => null)) as MeshyTask | null;
         if (!taskRes.ok || !task?.status) {
           return json({ error: `status check failed (HTTP ${taskRes.status})` }, 502);
         }
@@ -571,10 +608,11 @@ export default {
             error: task.task_error?.message ?? null,
           });
         }
-        if (task.status !== 'SUCCEEDED' || !task.model_urls?.glb) {
+        const glbUrl = meshyGlbUrl(task);
+        if (task.status !== 'SUCCEEDED' || !glbUrl) {
           return json({ error: `task is ${task.status}` }, 409);
         }
-        const glb = await fetch(task.model_urls.glb);
+        const glb = await fetch(glbUrl);
         if (!glb.ok) return json({ error: `model download failed (HTTP ${glb.status})` }, 502);
         return new Response(glb.body, {
           headers: { 'content-type': 'model/gltf-binary' },

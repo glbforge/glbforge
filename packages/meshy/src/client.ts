@@ -1,11 +1,13 @@
 import type {
   ImageTo3DParams,
   MeshyTask,
+  ModelUrls,
   RemeshParams,
   RetextureParams,
   TaskKind,
   TextTo3DPreviewParams,
   TextTo3DRefineParams,
+  TextureModel,
   WaitOptions,
 } from './types.js';
 
@@ -28,13 +30,49 @@ export interface MeshyClientOptions {
   fetch?: typeof globalThis.fetch;
 }
 
-/** Endpoint paths per task family (they live under different API versions). */
+/**
+ * Create endpoint per task family, all on API v2 (v1 stops working on
+ * 2027-03-15). Reads do not go through these: v2 has one route for every
+ * task type, `/openapi/v2/tasks/{id}`, and it also serves ids created on v1.
+ */
 const TASK_PATHS: Record<TaskKind, string> = {
   'text-to-3d': '/openapi/v2/text-to-3d',
-  'image-to-3d': '/openapi/v1/image-to-3d',
-  remesh: '/openapi/v1/remesh',
-  retexture: '/openapi/v1/retexture',
+  'image-to-3d': '/openapi/v2/image-to-3d',
+  remesh: '/openapi/v2/remesh',
+  retexture: '/openapi/v2/retexture',
 };
+
+/**
+ * v2 answers 400 to a textured request that names no texture model, where v1
+ * chose one. `meshy-7` is what Meshy's migration guide says to send for a
+ * Retexture that used v1's default, and what its Image to 3D example and
+ * price table use.
+ */
+const DEFAULT_TEXTURE_MODEL: TextureModel = 'meshy-7';
+
+/** A task as v2 sends it: results under `output` (v1 had them at the top level). */
+type WireTask = MeshyTask & {
+  output?: Pick<MeshyTask, 'model_urls' | 'texture_urls' | 'thumbnail_url'> | null;
+};
+
+function fromWire(wire: WireTask): MeshyTask {
+  const out = wire.output ?? {};
+  return {
+    id: wire.id,
+    type: wire.type,
+    status: wire.status,
+    progress: wire.progress,
+    model_urls: (out.model_urls ?? wire.model_urls) as ModelUrls | undefined,
+    texture_urls: out.texture_urls ?? wire.texture_urls,
+    thumbnail_url: out.thumbnail_url ?? wire.thumbnail_url,
+    task_error: wire.task_error,
+    consumed_credits: wire.consumed_credits,
+    created_at: wire.created_at,
+    started_at: wire.started_at,
+    finished_at: wire.finished_at,
+    expires_at: wire.expires_at,
+  };
+}
 
 export class MeshyClient {
   private readonly apiKey: string;
@@ -85,55 +123,72 @@ export class MeshyClient {
     return json as T;
   }
 
+  /**
+   * Start a task and return its id. A v2 create answers with the whole task
+   * object (id under `id`); v1 answered `{ result: id }`, and Text to 3D
+   * still repeats the id there.
+   */
+  private async create(kind: TaskKind, body: unknown): Promise<string> {
+    const res = await this.request<{ id?: string; result?: string } | undefined>(
+      'POST',
+      TASK_PATHS[kind],
+      body,
+    );
+    const id = res?.id ?? res?.result;
+    if (typeof id !== 'string' || !id) {
+      throw new MeshyError(`Meshy accepted the ${kind} request but returned no task id`, undefined, res);
+    }
+    return id;
+  }
+
   /** Stage 1 of text-to-3D: geometry preview (fast, cheap). */
   async createTextTo3DPreview(params: TextTo3DPreviewParams): Promise<string> {
-    const res = await this.request<{ result: string }>(
-      'POST',
-      TASK_PATHS['text-to-3d'],
-      { mode: 'preview', ...params },
-    );
-    return res.result;
+    return this.create('text-to-3d', { mode: 'preview', ...params });
   }
 
   /** Stage 2 of text-to-3D: texture the accepted preview. */
   async createTextTo3DRefine(params: TextTo3DRefineParams): Promise<string> {
-    const res = await this.request<{ result: string }>(
-      'POST',
-      TASK_PATHS['text-to-3d'],
-      { mode: 'refine', ...params },
-    );
-    return res.result;
+    return this.create('text-to-3d', { mode: 'refine', ...params });
   }
 
   async createImageTo3D(params: ImageTo3DParams): Promise<string> {
-    const res = await this.request<{ result: string }>(
-      'POST',
-      TASK_PATHS['image-to-3d'],
-      params,
-    );
-    return res.result;
+    const textured = params.should_texture !== false;
+    return this.create('image-to-3d', {
+      ...params,
+      ...(textured && { texture_model: params.texture_model ?? DEFAULT_TEXTURE_MODEL }),
+    });
   }
 
   /** Retopologize a finished task's model (quad topology, polycount targets). */
   async createRemesh(params: RemeshParams): Promise<string> {
-    const res = await this.request<{ result: string }>('POST', TASK_PATHS.remesh, params);
-    return res.result;
+    return this.create('remesh', params);
   }
 
   /** Re-texture a finished task's model from a style prompt or reference image. */
   async createRetexture(params: RetextureParams): Promise<string> {
-    const res = await this.request<{ result: string }>('POST', TASK_PATHS.retexture, params);
-    return res.result;
+    // v2 answers 400 to the v1 parameter names, so they are renamed here.
+    const { text_style_prompt, image_style_url, enable_original_uv, ...rest } = params;
+    return this.create('retexture', {
+      ...rest,
+      texture_prompt: rest.texture_prompt ?? text_style_prompt,
+      texture_image_url: rest.texture_image_url ?? image_style_url,
+      uv_mode: rest.uv_mode ?? (enable_original_uv ? 'preserve' : undefined),
+      texture_model: rest.texture_model ?? DEFAULT_TEXTURE_MODEL,
+    });
   }
 
   /** Remaining Meshy credits. */
   async getBalance(): Promise<number> {
-    const res = await this.request<{ balance: number }>('GET', '/openapi/v1/balance');
+    const res = await this.request<{ balance: number }>('GET', '/openapi/v2/balance');
     return res.balance;
   }
 
-  async getTask(kind: TaskKind, id: string): Promise<MeshyTask> {
-    return this.request<MeshyTask>('GET', `${TASK_PATHS[kind]}/${id}`);
+  /**
+   * Read a task of any kind. `kind` no longer picks the route (v2 has one for
+   * every task type); it stays in the signature for existing callers.
+   */
+  async getTask(_kind: TaskKind, id: string): Promise<MeshyTask> {
+    return fromWire(await this.request<WireTask>('GET', `/openapi/v2/tasks/${id}`));
   }
 
   /**
