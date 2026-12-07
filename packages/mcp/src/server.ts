@@ -1040,7 +1040,7 @@ export function createServer(): McpServer {
       taskId = await client.createRemesh({ input_task_id, topology, target_polycount });
     } else if (kind === 'retexture') {
       if (!input_task_id || !prompt) throw new Error('retexture requires "input_task_id" and "prompt" (the style)');
-      taskId = await client.createRetexture({ input_task_id, text_style_prompt: prompt, enable_pbr });
+      taskId = await client.createRetexture({ input_task_id, texture_prompt: prompt, enable_pbr });
     } else if (kind === 'image-to-3d') {
       if (!image) throw new Error('image-to-3d requires "image"');
       taskId = await client.createImageTo3D({

@@ -18,6 +18,32 @@
 
 ### Changed
 
+- **Meshy generation moves to Meshy API v2.** Meshy has announced that every
+  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r6`)
+  and `@glbforge/meshy` create image-to-3D, remesh and retexture tasks under
+  `/openapi/v2/`, read the balance from `/openapi/v2/balance`, and read every
+  task through v2's single route, `/openapi/v2/tasks/{id}`. Meshy documents
+  that route as serving ids created on v1; the worker also retries a 404 on
+  the v1 route, so a generation in flight across the deploy still resolves.
+  Refunds are unchanged: a `FAILED` or `CANCELED` task is paid back once.
+  What differs for a caller of `@glbforge/meshy`:
+  - v2 will not texture without a named texture model. The client and the
+    worker send `texture_model: "meshy-7"` unless told otherwise; pass
+    `texture_model` to choose another.
+  - v2 generates GLB only unless `target_formats` asks for more (v1 produced
+    every format), so `downloadModel(task, 'fbx')` needs
+    `target_formats: ['glb', 'fbx']` on the create call.
+  - `MeshyTask` keeps `model_urls`, `texture_urls` and `thumbnail_url` at the
+    top level — the client lifts them out of v2's `output` — and gains
+    `type`, `consumed_credits` and `expires_at`. Timestamps can be `null`.
+  - Retexture parameters are renamed to v2's (`texture_prompt`,
+    `texture_image_url`, `uv_mode`); the v1 names are still accepted and
+    translated. `RemeshParams` loses `resize_height` and `origin_at`, and
+    `ImageTo3DParams` loses `symmetry_mode`: v2 answers 400 to all three.
+  - Not moved: `glbforge meshy text` and MCP `meshy_create_task` with
+    `kind: "text-to-3d"` still use the two-step `mode: preview | refine`
+    request, which Meshy retires on the same date.
+
 - **The hosted API answers 502, not 500, when a provider will not take a
   generation**, and the message says the credits were not charged (they were
   already returned before 0.9.0; only the status and wording change). An

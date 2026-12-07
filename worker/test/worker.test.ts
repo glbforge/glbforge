@@ -187,17 +187,69 @@ describe('generation credits', () => {
   const poll = (id: string, file = false) =>
     call(`/api/gen/tasks/${id}${file ? '/file' : ''}`, { headers: { cookie: sessionCookie() } });
 
+  // Meshy API v2 as documented (docs.meshy.ai/en/api/v2), not as observed: no
+  // spec here, or anywhere in this repo, talks to the real upstream.
+  /** A create answers 202 with the new task; v1 answered `{ result: id }`. */
+  const created = (id: string) =>
+    reply({ id, type: 'image-to-3d', status: 'PENDING', progress: 0, input: {}, output: null }, 202);
+  /** A task read: results live under `output`, null until the task succeeds. */
+  const v2Task = (status: string, over: Record<string, unknown> = {}) => reply({
+    id: 'task', type: 'image-to-3d', status, progress: status === 'SUCCEEDED' ? 100 : 40,
+    consumed_credits: status === 'FAILED' ? 0 : 30, task_error: null,
+    output: status === 'SUCCEEDED' ? { model_urls: { glb: 'https://cdn.example/m.glb' } } : null,
+    ...over,
+  });
+  const v2Error = (type: string, code: string, message: string, status: number) =>
+    reply({ type, code, message, doc_url: null }, status);
+  const TASK_FAILED = { type: 'server_error', code: 'internal_error', message: 'mesh exploded', doc_url: null };
+
   it('refuses to sell when the Meshy balance cannot be read, or is under the floor', async () => {
-    for (const balance of [() => reply({ message: 'unauthorized' }, 401), () => new Response('<html>', { status: 502 }), () => reply({ balance: 99 }), () => reply({})]) {
+    for (const balance of [() => v2Error('unauthorized', 'api_key_invalid', 'unauthorized', 401), () => new Response('<html>', { status: 502 }), () => reply({ balance: 99 }), () => reply({})]) {
       upstream = balance;
       expect((await generate()).status).toBe(503);
     }
     expect(credits()).toBe(10);
-    expect(upstreamCalls.every((c) => c.endsWith('/openapi/v1/balance'))).toBe(true);
+    expect(upstreamCalls).toHaveLength(4);
+    expect(upstreamCalls.every((c) => c === 'GET https://api.meshy.ai/openapi/v2/balance')).toBe(true);
+  });
+
+  it('submits to v2 with a texture model, and tracks the id the task object carries', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    upstream = (url, init) => {
+      if (url.endsWith('/balance')) return reply({ balance: 5000, monthly_credits: 5000, permanent_credits: 0, monthly_resets_at: null });
+      bodies.push(JSON.parse(String(init?.body)));
+      return created('task-0');
+    };
+    expect(await (await generate('?pbr=true')).json()).toEqual({ taskId: 'task-0', kind: 'image-to-3d', cost: 3 });
+    expect(upstreamCalls).toEqual([
+      'GET https://api.meshy.ai/openapi/v2/balance',
+      'POST https://api.meshy.ai/openapi/v2/image-to-3d',
+    ]);
+    expect(bodies).toEqual([{
+      image_url: 'data:image/png;base64,AQID', should_texture: true, texture_model: 'meshy-7', enable_pbr: true,
+    }]);
+    expect(sqlite.prepare('SELECT kind, cost FROM tasks WHERE task_id = ?').get('task-0')).toEqual({ kind: 'image-to-3d', cost: 3 });
   });
 
   it('charges on submit, and refunds when the upstream refuses the task', async () => {
-    upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 }) : reply({ message: 'bad image' }, 400);
+    const refusals = [
+      () => v2Error('invalid_input', 'input_file_invalid', 'bad image', 400),
+      () => v2Error('insufficient_credits', 'credit_limit_reached', 'API key credit limit reached', 402),
+      () => reply({ result: 'v1-shaped-answer' }), // no `id`: nothing this worker could poll
+      () => new Response('<html>', { status: 502 }),
+    ];
+    for (const refuse of refusals) {
+      upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 }) : refuse();
+      const res = await generate('?pbr=true');
+      expect(res.status).toBe(502);
+      expect(((await res.json()) as { error: string }).error).toMatch(/^Meshy could not start this generation.* — you were not charged$/);
+      expect(credits()).toBe(10);
+    }
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM tasks').get()).toEqual({ n: 0 });
+  });
+
+  it('a Meshy refusal carries Meshy\'s own reason to the caller', async () => {
+    upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 }) : v2Error('invalid_input', 'input_file_invalid', 'bad image', 400);
     const res = await generate('?pbr=true');
     expect(res.status).toBe(502);
     expect(((await res.json()) as { error: string }).error).toBe('Meshy could not start this generation (bad image) — you were not charged');
@@ -249,12 +301,13 @@ describe('generation credits', () => {
   it('refunds a Meshy task that fails later — once — and closes its download', async () => {
     let status = 'IN_PROGRESS';
     upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 })
-      : url.endsWith('/image-to-3d') ? reply({ result: 'task-1' })
-      : reply({ status, progress: 40, task_error: { message: 'mesh exploded' }, model_urls: { glb: 'https://cdn.example/m.glb' } });
+      : url.endsWith('/image-to-3d') ? created('task-1')
+      : v2Task(status, status === 'FAILED' ? { task_error: TASK_FAILED } : {});
     expect(await (await generate('?pbr=true')).json()).toMatchObject({ taskId: 'task-1', cost: 3 });
     expect(credits()).toBe(7);
-    expect(await (await poll('task-1')).json()).toMatchObject({ status: 'IN_PROGRESS' });
+    expect(await (await poll('task-1')).json()).toEqual({ status: 'IN_PROGRESS', progress: 40, error: null });
     expect(credits()).toBe(7);
+    expect(upstreamCalls.at(-1)).toBe('GET https://api.meshy.ai/openapi/v2/tasks/task-1');
 
     status = 'FAILED';
     const [a, b] = await Promise.all([poll('task-1'), poll('task-1')]);
@@ -272,11 +325,92 @@ describe('generation credits', () => {
 
   it('does not refund, or call it failed, when the Meshy status check itself errors', async () => {
     upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 })
-      : url.endsWith('/image-to-3d') ? reply({ result: 'task-2' })
+      : url.endsWith('/image-to-3d') ? created('task-2')
       : new Response('gateway', { status: 502 });
     await generate();
     expect((await poll('task-2')).status).toBe(502);
+    expect((await poll('task-2', true)).status).toBe(502);
     expect(credits()).toBe(8);
+  });
+
+  it('refunds a CANCELED Meshy task like a failed one', async () => {
+    upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 })
+      : url.endsWith('/image-to-3d') ? created('task-3') : v2Task('CANCELED');
+    await generate();
+    expect(credits()).toBe(8);
+    expect((await poll('task-3', true)).status).toBe(410);
+    expect(await (await poll('task-3')).json()).toMatchObject({ status: 'FAILED' });
+    expect(credits()).toBe(10);
+  });
+
+  it('a finished Meshy task streams the GLB that v2 lists under output.model_urls', async () => {
+    let status = 'IN_PROGRESS';
+    upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 })
+      : url.endsWith('/image-to-3d') ? created('task-4')
+      : url === 'https://cdn.example/m.glb' ? new Response('glTF-bytes')
+      : v2Task(status);
+    await generate();
+    expect((await poll('task-4', true)).status).toBe(409); // not finished: "not yet", no refund
+    status = 'SUCCEEDED';
+    expect(await (await poll('task-4')).json()).toEqual({ status: 'SUCCEEDED', progress: 100, error: null });
+    const file = await poll('task-4', true);
+    expect(file.headers.get('content-type')).toBe('model/gltf-binary');
+    expect(await file.text()).toBe('glTF-bytes');
+    expect(credits()).toBe(8);
+  });
+
+  describe('a task row written before the move to v2', () => {
+    // What r4 and earlier stored for a Meshy generation; the id came from v1.
+    const seedV1Row = (id: string) => sqlite.prepare(
+      'INSERT INTO tasks (task_id, user_id, kind, created_at, cost, refunded) VALUES (?, ?, ?, ?, ?, 0)',
+    ).run(id, UID, 'image-to-3d', 0, 2);
+    // A v1 read: results at the top level, no `output`.
+    const v1Task = (status: string) => reply({
+      id: 'old', status, progress: 100, task_error: { message: '' },
+      model_urls: { glb: 'https://cdn.example/old.glb' }, thumbnail_url: '', texture_urls: null,
+    });
+
+    it('resolves through the v2 tasks route, which Meshy documents as serving v1 ids', async () => {
+      seedV1Row('old-1');
+      upstream = (url) => url.endsWith('.glb') ? new Response('glTF-bytes') : v2Task('SUCCEEDED');
+      expect(await (await poll('old-1')).json()).toMatchObject({ status: 'SUCCEEDED' });
+      expect(await (await poll('old-1', true)).text()).toBe('glTF-bytes');
+      expect(upstreamCalls.filter((c) => c.includes('api.meshy.ai'))).toEqual([
+        'GET https://api.meshy.ai/openapi/v2/tasks/old-1',
+        'GET https://api.meshy.ai/openapi/v2/tasks/old-1',
+      ]);
+    });
+
+    it('falls back to the v1 route it was created under if v2 says 404', async () => {
+      seedV1Row('old-2');
+      upstream = (url) => url.includes('/openapi/v2/') ? v2Error('not_found', 'task_not_found', 'Task not found', 404)
+        : url.endsWith('/openapi/v1/image-to-3d/old-2') ? v1Task('SUCCEEDED')
+        : url === 'https://cdn.example/old.glb' ? new Response('old-bytes')
+        : reply({}, 500);
+      expect(await (await poll('old-2')).json()).toMatchObject({ status: 'SUCCEEDED', progress: 100 });
+      expect(await (await poll('old-2', true)).text()).toBe('old-bytes');
+    });
+
+    it('is refunded once when it turns out to have failed, on either route', async () => {
+      seedV1Row('old-3');
+      seedV1Row('old-4');
+      upstream = (url) => url.endsWith('/openapi/v2/tasks/old-3') ? v2Task('FAILED', { task_error: TASK_FAILED })
+        : url.includes('/openapi/v2/') ? v2Error('not_found', 'task_not_found', 'Task not found', 404)
+        : v1Task('FAILED');
+      for (const id of ['old-3', 'old-4']) {
+        expect(await (await poll(id)).json()).toMatchObject({ status: 'FAILED' });
+        expect(await (await poll(id)).json()).toMatchObject({ status: 'FAILED' });
+      }
+      expect(credits()).toBe(14); // 10 + 2 + 2, each paid back exactly once
+    });
+
+    it('a task neither route knows is a failed status check: no refund, no "failed"', async () => {
+      seedV1Row('old-5');
+      upstream = () => v2Error('not_found', 'task_not_found', 'Task not found', 404);
+      expect((await poll('old-5')).status).toBe(502);
+      expect(await (await poll('old-5')).json()).toEqual({ error: 'status check failed (HTTP 404)' });
+      expect(credits()).toBe(10);
+    });
   });
 
   it('fal: a completed run with no model is a failure and is refunded once', async () => {
@@ -328,7 +462,7 @@ describe('generation credits', () => {
 
   it("another account cannot see, or trigger a refund on, someone else's task", async () => {
     upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 })
-      : url.endsWith('/image-to-3d') ? reply({ result: 'task-9' }) : reply({ status: 'FAILED' });
+      : url.endsWith('/image-to-3d') ? created('task-9') : v2Task('FAILED');
     await generate();
     const res = await call('/api/gen/tasks/task-9', { headers: { cookie: sessionCookie('gh:7') } });
     expect(res.status).toBe(404);
