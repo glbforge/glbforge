@@ -52,7 +52,7 @@ export async function createBrain({ body, log = () => {}, model = process.env.GL
     if (!glbforgeClient) {
       const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
       const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
-      const c = new Client({ name: 'glbforge-companion-brain', version: '0.9.0' });
+      const c = new Client({ name: 'glbforge-companion-brain', version: '0.10.0' });
       await c.connect(new StdioClientTransport({ ...glbforgeServer, stderr: 'ignore' }));
       glbforgeClient = c;
     }
