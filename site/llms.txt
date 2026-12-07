@@ -126,7 +126,7 @@ anything not listed here is not shipped):
   blend-shape assets).
 - Generate (true volumetric 3D from one image, learned models): Meshy 7
   (richest PBR texturing) plus open-weight models via fal.ai GPU inference —
-  Hunyuan3D-2, TRELLIS, TripoSR. Textured by default.
+  Hunyuan3D-2 and TRELLIS. Textured by default.
 - Studio: `npx glbforge ui` locally, or https://glbforge.dev/studio runs the
   whole pipeline IN THE BROWSER (WASM + canvas) — uploads never leave the
   device; only optional signed-in generation (GitHub/Google, metered credits)

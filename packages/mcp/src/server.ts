@@ -383,7 +383,7 @@ export function createServer(): McpServer {
       cwd: process.cwd(),
       usage: { enabled: usageOn, file: await usageFile(), note: usageOn ? 'local opt-in usage counter is on: every call is appended to the file above, nothing leaves the machine; `glbforge usage` reports invocations per asset' : 'off; opt in with GLBFORGE_USAGE=1 or `glbforge usage --enable` (local only, never networked)' },
       generation: {
-        fal: { available: fal, models: ['hunyuan', 'trellis', 'triposr'], tool: 'generate_image_to_3d' },
+        fal: { available: fal, models: ['hunyuan', 'trellis'], tool: 'generate_image_to_3d' },
         meshy: { available: meshy, tool: 'meshy_create_task' },
       },
       ktx2: { available: !!ktx2, encoder: ktx2 ?? null, note: ktx2 ? 'textureFormat=ktx2 works' : 'install basisu (brew install basis_universal) or toktx to enable textureFormat=ktx2' },
@@ -958,12 +958,12 @@ export function createServer(): McpServer {
     annotations: NETWORK,
     description:
       'True volumetric 3D from a single image via open models on fal.ai GPU inference ' +
-      '(needs FAL_KEY — check capabilities first): hunyuan (Hunyuan3D-2, highest quality), trellis (balanced), ' +
-      'triposr (fastest). Cheaper than Meshy for most subjects; use Meshy for the richest ' +
+      '(needs FAL_KEY — check capabilities first): hunyuan (Hunyuan3D-2, highest quality), trellis (balanced, faster). ' +
+      'Cheaper than Meshy for most subjects; use Meshy for the richest ' +
       'PBR texturing. Returns a request id — poll generation_status, then download.',
     inputSchema: {
       image: z.string().describe('Local path or http(s) URL of the source image'),
-      model: z.enum(['hunyuan', 'trellis', 'triposr']).default('hunyuan'),
+      model: z.enum(['hunyuan', 'trellis']).default('hunyuan'),
     },
   }, async ({ image, model }) => {
     const client = new FalClient();
@@ -981,7 +981,7 @@ export function createServer(): McpServer {
       'with an out path to save the GLB — the result then includes post_validation and a thumbnail of what was generated. dry_run=true skips writing.',
     inputSchema: {
       requestId: z.string(),
-      model: z.enum(['hunyuan', 'trellis', 'triposr']),
+      model: z.enum(['hunyuan', 'trellis']),
       download: z.boolean().default(false),
       out: z.string().optional().describe('Absolute output path for the .glb when downloading'),
       preview: previewField('the downloaded model'),

@@ -350,7 +350,6 @@ than commercial generation. Set `FAL_KEY` (https://fal.ai/dashboard/keys):
 ```bash
 node packages/cli/dist/index.js gen photo.png --model hunyuan --optimize   # Hunyuan3D-2
 node packages/cli/dist/index.js gen photo.png --model trellis             # TRELLIS
-node packages/cli/dist/index.js gen photo.png --model triposr             # fastest
 ```
 
 The studio's generate panel picks up every configured provider

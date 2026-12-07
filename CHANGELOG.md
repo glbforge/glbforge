@@ -2,7 +2,26 @@
 
 ## Unreleased
 
+### Removed
+
+- **TripoSR is gone from every surface that offered it.** fal.ai stopped
+  hosting `fal-ai/triposr`: a submit now answers 404 `Application "triposr"
+  not found`, so `glbforge gen --model triposr`, `ship --model triposr`, the
+  MCP's `generate_image_to_3d` with `model: "triposr"` and the hosted Studio's
+  "TripoSR — fastest" option could only fail. The model is removed from
+  `FAL_MODELS` in `@glbforge/meshy`, from the CLI and MCP model lists (the
+  MCP's input schema now accepts `hunyuan | trellis`), from the hosted
+  worker's provider list and prices, and from the docs. The CLI says why when
+  asked for it by name. Hunyuan3D-2 and TRELLIS are unchanged. `detectGenerator`
+  still recognises a Tripo-family export: that is about files, not about what
+  can be generated.
+
 ### Changed
+
+- **The hosted API answers 502, not 500, when a provider will not take a
+  generation**, and the message says the credits were not charged (they were
+  already returned before 0.9.0; only the status and wording change). An
+  empty or over-12 MB image is a 400.
 
 - **`optimize` compresses geometry harder.** Meshopt compression moves from
   gltf-transform's `medium` level (plain quantization) to `high` (filtered —

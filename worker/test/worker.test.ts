@@ -199,7 +199,43 @@ describe('generation credits', () => {
   it('charges on submit, and refunds when the upstream refuses the task', async () => {
     upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 }) : reply({ message: 'bad image' }, 400);
     const res = await generate('?pbr=true');
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toBe('Meshy could not start this generation (bad image) — you were not charged');
+    expect(credits()).toBe(10);
+  });
+
+  it('fal: a refused submit is a 502 that says nothing was charged', async () => {
+    upstream = () => reply({ detail: 'Application "trellis" not found' }, 404);
+    const res = await generate('?provider=trellis');
+    expect(res.status).toBe(502);
+    expect(((await res.json()) as { error: string }).error).toBe('trellis could not start this generation (Application "trellis" not found) — you were not charged');
+    expect(credits()).toBe(10);
+  });
+
+  it('a refusal that is not JSON is still a 502 with the credits back', async () => {
+    upstream = (url) => url.endsWith('/balance') ? reply({ balance: 5000 }) : new Response('<html>bad gateway</html>', { status: 502 });
+    for (const query of ['', '?provider=hunyuan']) {
+      const res = await generate(query);
+      expect(res.status).toBe(502);
+      expect(((await res.json()) as { error: string }).error).toMatch(/could not start this generation — you were not charged$/);
+    }
+    expect(credits()).toBe(10);
+  });
+
+  it('does not sell TripoSR: fal.ai stopped hosting it', async () => {
+    const res = await generate('?provider=triposr');
+    expect(res.status).toBe(503);
+    expect(credits()).toBe(10);
+    expect(upstreamCalls).toEqual([]);
+    const providers = (await (await call('/api/auth/providers')).json()) as { generators: Record<string, boolean>; costs: Record<string, number> };
+    expect(Object.keys(providers.generators).sort()).toEqual(['hunyuan', 'meshy', 'trellis']);
+    expect(providers.costs).not.toHaveProperty('triposr');
+  });
+
+  it('rejects an empty image as the caller\'s mistake, without charging', async () => {
+    upstream = () => reply({ balance: 5000 });
+    const res = await call('/api/gen/image', { method: 'POST', body: new Uint8Array(0), headers: { cookie: sessionCookie(), origin: ORIGIN } });
+    expect(res.status).toBe(400);
     expect(credits()).toBe(10);
   });
 
