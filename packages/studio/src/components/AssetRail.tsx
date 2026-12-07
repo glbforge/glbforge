@@ -371,7 +371,6 @@ export function AssetRail(props: {
               {props.generators?.meshy && <option value="meshy">Meshy 7 — richest textures</option>}
               {props.generators?.hunyuan && <option value="hunyuan">Hunyuan3D-2 — open, high quality</option>}
               {props.generators?.trellis && <option value="trellis">TRELLIS — open, balanced</option>}
-              {props.generators?.triposr && <option value="triposr">TripoSR — fastest</option>}
             </select>
           )}
           {canGenerate && (

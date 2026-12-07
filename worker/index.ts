@@ -47,12 +47,26 @@ const MESHY_BALANCE_FLOOR = 100;
 const STRIPE_TOLERANCE_SECONDS = 300;
 // Generation costs in GLBForge credits, tiered by provider + features.
 // Open models on GPU inference cost a fraction of Meshy upstream.
-const GEN_COST = { textured: 2, pbr: 3, hunyuan: 2, trellis: 1, triposr: 1 };
+const GEN_COST = { textured: 2, pbr: 3, hunyuan: 2, trellis: 1 };
 const FAL_MODELS: Record<string, string> = {
   hunyuan: 'fal-ai/hunyuan3d/v2',
   trellis: 'fal-ai/trellis',
-  triposr: 'fal-ai/triposr',
 };
+
+/** An error that carries the HTTP status the caller should see; anything else
+ *  reaching the outer catch is a 500. */
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+/** A provider that would not take the task. The credits are back by the time
+ *  this is read, so the message says so. */
+const refusal = (who: string, detail: unknown): HttpError => new HttpError(
+  502,
+  `${who} could not start this generation${typeof detail === 'string' && detail ? ` (${detail})` : ''} — you were not charged`,
+);
 
 /** Deep scan a fal result for the first .glb URL. */
 function findGlbUrl(value: unknown): string | null {
@@ -301,12 +315,12 @@ export default {
       // ---- auth (provider-aware: github | google) ----
       if (path === '/api/auth/providers') {
         return json({
-          rev: 'r4', // bump on worker changes to verify what's deployed
+          rev: 'r5', // bump on worker changes to verify what's deployed
           github: !!env.GITHUB_CLIENT_ID,
           google: !!env.GOOGLE_CLIENT_ID,
           generators: {
             meshy: !!env.MESHY_API_KEY,
-            ...(env.FAL_KEY ? { hunyuan: true, trellis: true, triposr: true } : {}),
+            ...(env.FAL_KEY ? { hunyuan: true, trellis: true } : {}),
           },
           costs: GEN_COST,
         });
@@ -447,7 +461,7 @@ export default {
         try {
           const mime = url.searchParams.get('mime') ?? 'image/png';
           const bytes = new Uint8Array(await request.arrayBuffer());
-          if (bytes.length === 0 || bytes.length > 12 * 1024 * 1024) throw new Error('image must be 1 byte – 12MB');
+          if (bytes.length === 0 || bytes.length > 12 * 1024 * 1024) throw new HttpError(400, 'image must be 1 byte – 12MB');
           let b64 = '';
           for (let i = 0; i < bytes.length; i += 0x8000) {
             b64 += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -460,8 +474,8 @@ export default {
               should_texture: true,
               enable_pbr: url.searchParams.get('pbr') === 'true',
             });
-            const created = (await createRes.json()) as { result?: string; message?: string };
-            if (!created.result) throw new Error(created.message ?? 'Meshy refused the task');
+            const created = (await createRes.json().catch(() => null)) as { result?: string; message?: string } | null;
+            if (!created?.result) throw refusal('Meshy', created?.message);
             taskId = created.result;
             kind = 'image-to-3d';
           } else {
@@ -470,8 +484,8 @@ export default {
               image_url: dataUri, input_image_url: dataUri, input_image_urls: [dataUri],
               textured_mesh: true, texture: true,
             });
-            const submitted = (await submitRes.json()) as { request_id?: string; detail?: string };
-            if (!submitted.request_id) throw new Error(String(submitted.detail ?? `${provider} refused the task`));
+            const submitted = (await submitRes.json().catch(() => null)) as { request_id?: string; detail?: unknown } | null;
+            if (!submitted?.request_id) throw refusal(provider, submitted?.detail);
             taskId = submitted.request_id;
             kind = `fal:${model}`;
           }
@@ -642,7 +656,7 @@ export default {
 
       return json({ error: 'not found' }, 404);
     } catch (err) {
-      return json({ error: err instanceof Error ? err.message : 'internal error' }, 500);
+      return json({ error: err instanceof Error ? err.message : 'internal error' }, err instanceof HttpError ? err.status : 500);
     }
   },
 };

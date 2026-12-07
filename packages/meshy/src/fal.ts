@@ -1,6 +1,6 @@
 /**
- * fal.ai client for open-weight image-to-3D models (Hunyuan3D, TRELLIS,
- * TripoSR). Same queue-poll-download shape as the Meshy client, so the
+ * fal.ai client for open-weight image-to-3D models (Hunyuan3D, TRELLIS).
+ * Same queue-poll-download shape as the Meshy client, so the
  * worker and studio treat every generation provider identically.
  *
  * Schema tolerance: fal model outputs differ per model and drift over
@@ -9,12 +9,10 @@
  */
 
 export const FAL_MODELS = {
-  /** Tencent Hunyuan3D 2 — highest quality of the open trio. */
+  /** Tencent Hunyuan3D 2 — the higher quality of the two. */
   hunyuan: 'fal-ai/hunyuan3d/v2',
   /** Microsoft TRELLIS — strong quality/speed balance. */
   trellis: 'fal-ai/trellis',
-  /** TripoSR — fastest and cheapest, lighter on detail. */
-  triposr: 'fal-ai/triposr',
 } as const;
 
 export type FalModelKey = keyof typeof FAL_MODELS;
@@ -104,7 +102,7 @@ export class FalClient {
   async submit(model: string, imageUrl: string, opts: { textured?: boolean } = {}): Promise<string> {
     // Models disagree on input keys; send the common aliases together —
     // unknown keys are ignored. Hunyuan's paint stage only runs when
-    // textured_mesh is set; TRELLIS/TripoSR texture natively.
+    // textured_mesh is set; TRELLIS textures natively.
     const textured = opts.textured !== false;
     const res = await this.request<{ request_id?: string }>('POST', `/${model}`, {
       image_url: imageUrl,
