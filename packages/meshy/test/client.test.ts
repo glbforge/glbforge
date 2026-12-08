@@ -49,7 +49,7 @@ describe('MeshyClient', () => {
 
   it('still reads an id sent the v1 way, and refuses a 2xx with no id in it', async () => {
     const { client } = makeClient([json({ result: 'legacy_1' }), json({})]);
-    expect(await client.createTextTo3DPreview({ prompt: 'a chair' })).toBe('legacy_1');
+    expect(await client.createTextTo3D({ prompt: 'a chair' })).toBe('legacy_1');
     await expect(client.createImageTo3D({ image_url: 'x' })).rejects.toThrow(/no task id/);
   });
 
@@ -141,6 +141,83 @@ describe('MeshyClient', () => {
     const { client } = makeClient([new Response(bytes)]);
     expect(await client.downloadModel(task)).toEqual(bytes);
     await expect(client.downloadModel(task, 'fbx')).rejects.toThrow(/available: glb/);
+  });
+});
+
+/**
+ * Shapes below are the ones on docs.meshy.ai/en/api/v2/text-to-3d (read
+ * 2026-12-08). Nothing here has been checked against the live API.
+ */
+describe('text-to-3d in one call', () => {
+  const bodyOf = (call: unknown) => JSON.parse(String((call as [string, RequestInit])[1].body));
+  /** The documented 202: the task object, with the id repeated under `result`. */
+  const created = (id: string, input: Record<string, unknown>) => json({
+    id, type: 'text-to-3d', status: 'PENDING', progress: 0, created_at: 1796437710584,
+    started_at: null, finished_at: null, expires_at: null, preceding_tasks: 1,
+    consumed_credits: 30, task_error: null, input, output: null, result: id,
+  }, 202);
+
+  it('posts the prompt without `mode`, and names a texture model', async () => {
+    const { client, fetch } = makeClient([created('tt_1', { prompt: 'a chair', texture_model: 'meshy-7' })]);
+    expect(await client.createTextTo3D({ prompt: 'a chair' })).toBe('tt_1');
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.meshy.ai/openapi/v2/text-to-3d');
+    expect(init.method).toBe('POST');
+    expect(bodyOf(fetch.mock.calls[0])).toEqual({ prompt: 'a chair', texture_model: 'meshy-7' });
+  });
+
+  it('keeps a texture model the caller chose, and passes the documented parameters through', async () => {
+    const { client, fetch } = makeClient([created('tt_2', {})]);
+    await client.createTextTo3D({
+      prompt: 'a chair', ai_model: 'meshy-7.5', should_texture: true, texture_model: 'meshy-6-lite',
+      enable_pbr: true, should_remesh: true, topology: 'quad', target_polycount: 20000, target_formats: ['glb'],
+    });
+    expect(bodyOf(fetch.mock.calls[0])).toEqual({
+      prompt: 'a chair', ai_model: 'meshy-7.5', should_texture: true, texture_model: 'meshy-6-lite',
+      enable_pbr: true, should_remesh: true, topology: 'quad', target_polycount: 20000, target_formats: ['glb'],
+    });
+  });
+
+  it('asks for the bare mesh with should_texture: false, and names no texture model then', async () => {
+    const { client, fetch } = makeClient([created('tt_3', { prompt: 'a chair', should_texture: false })]);
+    await client.createTextTo3D({ prompt: 'a chair', should_texture: false });
+    expect(bodyOf(fetch.mock.calls[0])).toEqual({ prompt: 'a chair', should_texture: false });
+  });
+
+  it('reads a finished one-call task: textured results under `output`', async () => {
+    const { client, fetch } = makeClient([json({
+      id: 'tt_4', type: 'text-to-3d', status: 'SUCCEEDED', progress: 100,
+      created_at: 1796437710584, started_at: 1796437710594, finished_at: 1796437784157, expires_at: null,
+      preceding_tasks: 0, consumed_credits: 30, task_error: null,
+      input: { prompt: 'a chair', should_texture: true, texture_model: 'meshy-7' },
+      output: {
+        model_urls: { glb: 'https://assets.meshy.ai/tt_4/model.glb', fbx: 'https://assets.meshy.ai/tt_4/model.fbx' },
+        thumbnail_url: 'https://assets.meshy.ai/tt_4/preview.png',
+        alpha_thumbnail_url: null,
+        texture_urls: [{ base_color: 'https://assets.meshy.ai/tt_4/texture_0.png', metallic: null, roughness: null, normal: null }],
+      },
+    })]);
+    const task = await client.waitForTask('text-to-3d', 'tt_4', { pollIntervalMs: 1 });
+    expect((fetch.mock.calls[0] as [string])[0]).toBe('https://api.meshy.ai/openapi/v2/tasks/tt_4');
+    expect(task.type).toBe('text-to-3d');
+    expect(task.model_urls?.glb).toBe('https://assets.meshy.ai/tt_4/model.glb');
+    expect(task.texture_urls?.[0].base_color).toBe('https://assets.meshy.ai/tt_4/texture_0.png');
+    expect(task.consumed_credits).toBe(30);
+  });
+
+  it('surfaces the 400 Meshy gives a one-call request with a parameter it does not define', async () => {
+    const { client } = makeClient([json(v2Error('invalid_request', 'parameter_unknown', 'Unknown parameter "art_style"'), 400)]);
+    await expect(
+      client.createTextTo3D({ prompt: 'a chair', art_style: 'realistic' } as never),
+    ).rejects.toMatchObject({ name: 'MeshyError', status: 400, message: 'Unknown parameter "art_style"' });
+  });
+
+  it('the deprecated two-step methods still send `mode`, until Meshy stops taking it (2027-03-15)', async () => {
+    const { client, fetch } = makeClient([created('pv_1', {}), created('rf_1', {})]);
+    expect(await client.createTextTo3DPreview({ prompt: 'a chair', target_polycount: 5000 })).toBe('pv_1');
+    expect(await client.createTextTo3DRefine({ preview_task_id: 'pv_1', enable_pbr: true })).toBe('rf_1');
+    expect(bodyOf(fetch.mock.calls[0])).toEqual({ mode: 'preview', prompt: 'a chair', target_polycount: 5000 });
+    expect(bodyOf(fetch.mock.calls[1])).toEqual({ mode: 'refine', preview_task_id: 'pv_1', enable_pbr: true });
   });
 });
 

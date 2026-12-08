@@ -1019,23 +1019,33 @@ export function createServer(): McpServer {
     annotations: NETWORK,
     description:
       'Start a Meshy generation task (needs MESHY_API_KEY — check capabilities first). kind "image-to-3d" takes a ' +
-      'local image path or URL; kind "text-to-3d" takes a prompt (geometry preview stage — ' +
-      'pass refine_from to texture a finished preview). Returns a task id immediately; ' +
+      'local image path or URL; kind "text-to-3d" takes a prompt and makes the textured model in one task ' +
+      '(should_texture=false makes the bare mesh for less; texture it afterwards with kind "retexture" and ' +
+      'input_task_id — a text-to-3d task cannot be refined). Returns a task id immediately; ' +
       'poll meshy_task_status (generation takes minutes).',
     inputSchema: {
       kind: z.enum(['image-to-3d', 'text-to-3d', 'remesh', 'retexture']),
       image: z.string().optional().describe('image-to-3d: local path or http(s) URL'),
       prompt: z.string().optional().describe('text-to-3d: what to generate; retexture: the style prompt'),
       refine_from: z.string().optional()
-        .describe('text-to-3d: preview task id to refine (texture stage)'),
+        .describe('No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. Use kind "retexture" with input_task_id instead'),
       input_task_id: z.string().optional()
         .describe('remesh/retexture: the SUCCEEDED task to operate on'),
       topology: z.enum(['quad', 'triangle']).optional().describe('remesh: output topology'),
-      should_texture: z.boolean().default(true).describe('image-to-3d: run the texture stage'),
+      should_texture: z.boolean().default(true).describe('image-to-3d / text-to-3d: false returns the untextured mesh (cheaper)'),
       enable_pbr: z.boolean().default(false),
       target_polycount: z.number().int().positive().optional(),
     },
   }, async ({ kind, image, prompt, refine_from, input_task_id, topology, should_texture, enable_pbr, target_polycount }) => {
+    // Refused before a client exists, whatever else was passed: an agent that
+    // still sends it must not have a new, paid task started in its place.
+    if (refine_from) {
+      throw new Error(
+        'refine_from is no longer accepted: Meshy retires the preview/refine request on 2027-03-15, and a ' +
+        'text-to-3d task is now made textured in one call. To texture a finished mesh, call kind "retexture" ' +
+        `with input_task_id "${refine_from}" and a prompt.`,
+      );
+    }
     const client = new MeshyClient();
     let taskId: string;
     if (kind === 'remesh') {
@@ -1049,11 +1059,9 @@ export function createServer(): McpServer {
       taskId = await client.createImageTo3D({
         image_url: await imageToDataUrl(image), should_texture, enable_pbr, target_polycount,
       });
-    } else if (refine_from) {
-      taskId = await client.createTextTo3DRefine({ preview_task_id: refine_from, enable_pbr });
     } else {
-      if (!prompt) throw new Error('text-to-3d requires "prompt" (or "refine_from")');
-      taskId = await client.createTextTo3DPreview({ prompt, target_polycount });
+      if (!prompt) throw new Error('text-to-3d requires "prompt"');
+      taskId = await client.createTextTo3D({ prompt, should_texture, enable_pbr, target_polycount });
     }
     return reply({
       taskId, kind, hint: 'Poll meshy_task_status; typical time 2-10 minutes.',
