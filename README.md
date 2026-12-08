@@ -222,6 +222,15 @@ tools carry `readOnlyHint` so clients can auto-approve them. Generation tools ar
 create/status/download — tasks take minutes, and agents poll at their own
 pace instead of holding a tool call open.
 
+### Try it on Glama
+
+[![glbforge/glbforge MCP server](https://glama.ai/mcp/servers/glbforge/glbforge/badges/score.svg)](https://glama.ai/mcp/servers/glbforge/glbforge)
+
+The [Glama listing](https://glama.ai/mcp/servers/glbforge/glbforge) shows the
+server's tools and its quality score, and lets you call them from the browser
+with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing
+anything.
+
 ## Animated assets
 
 Skinned meshes and morph targets go through a bone-aware path: meshoptimizer's
