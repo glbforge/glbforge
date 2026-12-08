@@ -61,8 +61,8 @@ server.tool('companion_play',
   wrap(async (args) => out(await call('POST', '/play', args))));
 
 server.tool('companion_emote',
-  'A procedural gesture that works on any GLB: hop (joy / done), spin (excited), nod (yes), shake (no), wave (hello / goodbye). The reply notes when the model has a baked clip of the same name you could play instead.',
-  { gesture: z.enum(['hop', 'spin', 'nod', 'shake', 'wave']), seconds: z.number().positive().optional() }, { title: 'Gesture', ...RW },
+  'A procedural gesture that works on any GLB: hop (joy), cheer (done: a hop with a full turn), nod (yes), perk (something started), shake (no), slump (it broke), wave (hello / goodbye), beckon (it needs you), spin (excited), bow (goodbye). A model that has its own clip of that name plays it in place of the procedural move, and the reply says so.',
+  { gesture: z.enum(['hop', 'cheer', 'nod', 'perk', 'shake', 'slump', 'wave', 'beckon', 'spin', 'bow']), seconds: z.number().positive().optional() }, { title: 'Gesture', ...RW },
   wrap(async (args) => out(await call('POST', '/emote', args))));
 
 server.tool('companion_say',
