@@ -36,7 +36,7 @@ async function readGlb(io: NodeIO, bytes: Uint8Array, path: string) {
     throw new Error(`${basename(path)} could not be parsed as glb: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
-import { alignmentScore, analyze, animate, ANIMATE_PRESETS, applyPerceptualVerdict, auditDirectory, buildLod, cliSession, clearUsage, diffAssets, extrudeImage, previewMatte, getProfile, inspectScene, loadScene, MESHOPT_DECODER_HINT, optimize, OUTPUT_PATTERN, PACK_VERSIONS, parseHexColor, perceptualDiff, PROFILES, recordUsage, renderViews, RULE_PROFILE_VERSIONS, setUsageEnabled, sharpTextureDecoder, toStl, toUsdz, usageSummary } from '@glbforge/core';
+import { alignmentScore, analyze, animate, ANIMATE_PRESETS, applyPerceptualVerdict, auditDirectory, buildLod, cliSession, clearUsage, diffAssets, extrudeImage, previewMatte, getProfile, inspectScene, loadScene, MESHOPT_DECODER_HINT, optimize, OUTPUT_PATTERN, PACK_VERSIONS, parseHexColor, perceptualDiff, PROFILES, recordUsage, renderViews, RULE_PROFILE_VERSIONS, setUsageEnabled, sharpTextureDecoder, toStl, toUsdz, usageSummary, usdzSizeNote } from '@glbforge/core';
 import { basename, resolve as resolvePath } from 'node:path';
 
 /** Opt-in local usage event (see core/usage.ts); never throws, never networked. */
@@ -812,6 +812,8 @@ program
     } else {
       console.log(`  ${outPath} (${(result.usdz.byteLength / 1048576).toFixed(1)}MB)  ${result.meshes} mesh(es), ${result.triangles.toLocaleString()} tris, ${result.materials} material(s), ${result.textures} texture(s)${result.skeletons ? `, ${result.skeletons} skeleton(s)${result.frames ? ` + ${result.frames}-frame clip @30fps` : ''}` : ''}`);
       for (const w of result.warnings) console.log(`  ! ${w}`);
+      const sizeNote = usdzSizeNote(result, '--jpeg');
+      if (sizeNote) console.log(`  ${sizeNote}`);
       console.log('  iOS: AirDrop or serve the .usdz; Safari opens it in AR Quick Look. <model-viewer ios-src="…">');
     }
   });

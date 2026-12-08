@@ -45,7 +45,33 @@ export interface UsdzResult {
   triangles: number;
   materials: number;
   textures: number;
+  /**
+   * Where the texture bytes went: `source` as embedded in the GLB, `packed` as
+   * written here, and `jpegEligible` — the packed bytes of opaque color maps
+   * that went in as PNG and that `colorFormat: 'jpeg'` would encode as JPEG.
+   */
+  textureBytes: { source: number; packed: number; jpegEligible: number };
   warnings: string[];
+}
+
+/** Share of the package that PNG color maps must reach before `usdzSizeNote` speaks. */
+export const USDZ_JPEG_NOTE_SHARE = 0.1;
+
+const fmtBytes = (n: number): string => (n >= 1048576 ? `${(n / 1048576).toFixed(1)}MB` : `${Math.round(n / 1024)}KB`);
+
+/**
+ * One line for the caller when lossless PNG color maps are a real share of the
+ * package: USDZ cannot carry WebP, so an optimized GLB's textures grow back to
+ * PNG size unless JPEG is asked for. States only measured bytes; `knob` is how
+ * this caller spells the option (`--jpeg`, `jpeg=true`). Null when there is
+ * nothing to decide.
+ */
+export function usdzSizeNote(result: Pick<UsdzResult, 'files' | 'textureBytes'>, knob: string): string | null {
+  const total = result.files.reduce((sum, f) => sum + f.bytes, 0);
+  const { source, packed, jpegEligible } = result.textureBytes;
+  if (!total || jpegEligible < total * USDZ_JPEG_NOTE_SHARE) return null;
+  return `textures are ${fmtBytes(packed)} of the ${fmtBytes(total)} package (${fmtBytes(source)} in the GLB): ` +
+    `${fmtBytes(jpegEligible)} is opaque color maps packed as lossless PNG. ${knob} packs those as JPEG instead.`;
 }
 
 const ident = (s: string) => s.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1') || 'x';
@@ -472,6 +498,7 @@ export async function toUsdz(doc: Document, opts: UsdzOptions = {}): Promise<Usd
 
   // --- Textures: encode each once, name by index (deterministic).
   const texFiles = new Map<Texture, string>();
+  const textureBytes = { source: 0, packed: 0, jpegEligible: 0 };
   const textures = root.listTextures();
   const slotOf = (tex: Texture): string => {
     for (const mat of root.listMaterials()) {
@@ -489,8 +516,12 @@ export async function toUsdz(doc: Document, opts: UsdzOptions = {}): Promise<Usd
     const image = tex.getImage();
     if (!image) continue;
     const slot = slotOf(tex);
-    const wantJpeg = opts.colorFormat === 'jpeg' && (slot === 'baseColor' || slot === 'emissive') && !hasAlpha(tex);
+    const jpegAllowed = (slot === 'baseColor' || slot === 'emissive') && !hasAlpha(tex);
+    const wantJpeg = opts.colorFormat === 'jpeg' && jpegAllowed;
     const encoded = await encoder({ bytes: image, mimeType: tex.getMimeType(), slot }, { format: wantJpeg ? 'jpeg' : 'png' });
+    textureBytes.source += image.byteLength;
+    textureBytes.packed += encoded.bytes.byteLength;
+    if (jpegAllowed && encoded.mimeType === 'image/png') textureBytes.jpegEligible += encoded.bytes.byteLength;
     const name = `textures/tex_${i}.${encoded.mimeType === 'image/jpeg' ? 'jpg' : 'png'}`;
     files.push({ name, data: encoded.bytes });
     texFiles.set(tex, name);
@@ -509,6 +540,7 @@ export async function toUsdz(doc: Document, opts: UsdzOptions = {}): Promise<Usd
     meshes, triangles,
     materials: root.listMaterials().length,
     textures: files.length,
+    textureBytes,
     warnings,
   };
 }

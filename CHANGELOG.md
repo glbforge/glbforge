@@ -18,6 +18,16 @@
 
 ### Changed
 
+- **USDZ export says where the bytes went.** USDZ cannot carry WebP, so an
+  optimized GLB's color maps grow back to PNG size on export: a 0.5 MB
+  `.web.glb` with one 236 KB WebP map came out at 5.7 MB, 4.3 MB of it one
+  lossless PNG, and nothing said so. `glbforge usdz` and `export_usdz` now
+  report it in one line and name the option (`--jpeg` / `jpeg=true`, 1.9 MB
+  for that asset) whenever PNG color maps that could be JPEG are at least a
+  tenth of the package. `export_usdz` also returns `texture_bytes` (`source`,
+  `packed`, `jpeg_eligible`); `toUsdz` returns the same as `textureBytes`.
+  The exported bytes are unchanged, and the default stays lossless PNG.
+
 - **The Studio offers its options for an SVG too.** A dropped SVG used to be
   forged on sight, so its forge options (layers, pillow, relief, material) and
   the generators could never be reached. It now opens the same panel a PNG
