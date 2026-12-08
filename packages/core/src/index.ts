@@ -17,7 +17,7 @@ export { auditDirectory, listGlbs, OUTPUT_PATTERN, type AuditOptions, type Audit
 export { computeSmoothNormals } from './normals.js';
 export { srgbToLinear, linearToSrgb, linearToSrgb8, SRGB8_TO_LINEAR } from './color.js';
 export { isDeforming, dominantJoints, simplifyDeformingPrimitive, type DeformingSimplifyOptions, type DeformingSimplifyResult } from './skinning.js';
-export { toUsdz, buildUsdLayer, type UsdzOptions, type UsdzResult, type UsdzTextureEncoder } from './usdz.js';
+export { toUsdz, buildUsdLayer, usdzSizeNote, USDZ_JPEG_NOTE_SHARE, type UsdzOptions, type UsdzResult, type UsdzTextureEncoder } from './usdz.js';
 export { writeUsda, type UsdLayer, type UsdPrim, type UsdProperty, type UsdAttribute, type UsdRelationship, type UsdValue } from './usd-ir.js';
 export { writeUsdc } from './usdc.js';
 export { buildSkeleton, SKEL_FPS, compose, decompose, invert, mul } from './usd-skel.js';

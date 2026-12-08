@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createNodeIO } from '../src/io.js';
-import { animate, extrudeImage, getProfile, optimize, toUsdz } from '../src/index.js';
+import { animate, extrudeImage, getProfile, optimize, toUsdz, usdzSizeNote } from '../src/index.js';
 import { Document } from '@gltf-transform/core';
 import { readFloat } from '../src/accessors.js';
 import { mul } from '../src/usd-skel.js';
@@ -255,5 +255,56 @@ describe('animate() on an already-rigged asset, through toUsdz', () => {
     expect(w).toBeDefined();
     expect(w).toMatch(/skinned mesh/);
     expect(w).toMatch(/not reflected/);
+  });
+});
+
+/** A textured quad whose base color map is lossy WebP of seeded noise: small in the GLB, large as PNG. */
+async function noisyQuad(alphaMode: 'OPAQUE' | 'BLEND' = 'OPAQUE'): Promise<Document> {
+  const sharp = (await import('sharp')).default;
+  const size = 256;
+  const rgb = Buffer.alloc(size * size * 3);
+  let seed = 12345;
+  for (let i = 0; i < rgb.length; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; rgb[i] = seed >> 16 & 0xff; }
+  const webp = new Uint8Array(await sharp(rgb, { raw: { width: size, height: size, channels: 3 } }).webp({ quality: 50 }).toBuffer());
+  const doc = new Document();
+  const buffer = doc.createBuffer();
+  const texture = doc.createTexture('noise').setImage(webp).setMimeType('image/webp');
+  const material = doc.createMaterial('m').setBaseColorTexture(texture).setAlphaMode(alphaMode);
+  const prim = doc.createPrimitive()
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0])).setBuffer(buffer))
+    .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array([0, 1, 1, 1, 1, 0, 0, 0])).setBuffer(buffer))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 2, 0, 2, 3])).setBuffer(buffer))
+    .setMaterial(material);
+  doc.createScene().addChild(doc.createNode('quad').setMesh(doc.createMesh('quad').addPrimitive(prim)));
+  return doc;
+}
+
+describe('USDZ export says where the texture bytes went', () => {
+  it('counts a WebP color map that grew back to PNG, and names the option that avoids it', async () => {
+    const doc = await noisyQuad();
+    const source = doc.getRoot().listTextures()[0].getImage()!.byteLength;
+    const png = await toUsdz(doc);
+    const packed = png.files.find((f) => f.name.endsWith('.png'))!.bytes;
+    expect(png.textureBytes).toEqual({ source, packed, jpegEligible: packed });
+    expect(packed).toBeGreaterThan(source * 2);
+    const note = usdzSizeNote(png, '--jpeg');
+    expect(note).toMatch(/opaque color maps packed as lossless PNG\. --jpeg packs those as JPEG instead\.$/);
+
+    const jpeg = await toUsdz(doc, { colorFormat: 'jpeg' });
+    expect(jpeg.textureBytes.jpegEligible).toBe(0);
+    expect(jpeg.textureBytes.packed).toBeLessThan(packed);
+    expect(usdzSizeNote(jpeg, '--jpeg')).toBeNull();
+  });
+
+  it('stays quiet about a map that has to remain PNG', async () => {
+    const blended = await toUsdz(await noisyQuad('BLEND'));
+    expect(blended.textureBytes.jpegEligible).toBe(0);
+    expect(usdzSizeNote(blended, '--jpeg')).toBeNull();
+  });
+
+  it('stays quiet when the PNG color maps are a small share of the package', () => {
+    const small = { files: [{ name: 'model.usdc', bytes: 9500 }, { name: 'textures/tex_0.png', bytes: 500 }], textureBytes: { source: 100, packed: 500, jpegEligible: 500 } };
+    expect(usdzSizeNote(small, '--jpeg')).toBeNull();
+    expect(usdzSizeNote({ files: [], textureBytes: { source: 0, packed: 0, jpegEligible: 0 } }, '--jpeg')).toBeNull();
   });
 });
