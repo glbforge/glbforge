@@ -18,6 +18,17 @@
 
 ### Changed
 
+- **The Studio offers its options for an SVG too.** A dropped SVG used to be
+  forged on sight, so its forge options (layers, pillow, relief, material) and
+  the generators could never be reached. It now opens the same panel a PNG
+  does. Choosing a generator sends a PNG of the SVG — its own aspect ratio,
+  1536 px on the longest side, transparent where the artwork is — because the
+  generators take raster input; the forge still traces the SVG itself. "Try an
+  example" still forges straight away.
+- **The Studio's generator dropdown has a label**, and a hosted generation is
+  named after the provider that made it (`trellis-01a2520e`), in "Your
+  generations" and when imported. Every one used to be called `meshy-…`.
+
 - **Meshy generation moves to Meshy API v2.** Meshy has announced that every
   v1 endpoint stops working on March 15, 2027. The hosted worker (now `r6`)
   and `@glbforge/meshy` create image-to-3D, remesh and retexture tasks under
