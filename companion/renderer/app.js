@@ -88,7 +88,7 @@ function play({ clip, loop = true, speed = 1 }) {
   if (!c) throw new Error(`no clip "${clip}" (have: ${clips.map((x) => x.name).join(', ') || 'none'})`);
   const action = mixer.clipAction(c);
   action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity).setEffectiveTimeScale(speed);
-  action.clampWhenFinished = false;
+  action.clampWhenFinished = !loop;      // a one-shot holds its last frame, so the fade back to idle blends two poses and not one pose with the bind pose
   if (current && current !== action) { current.crossFadeTo(action, 0.25, false); action.play(); }
   else action.play();
   current = action; currentClip = c; currentLoop = loop;
