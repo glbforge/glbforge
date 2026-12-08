@@ -14,16 +14,15 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.11.0
         version: 1.30.0(zod@3.25.76)
+      electron:
+        specifier: ^33.0.0
+        version: 33.4.11
       three:
         specifier: ^0.169.0
         version: 0.169.0
       zod:
         specifier: ^3.23.0
         version: 3.25.76
-    devDependencies:
-      electron:
-        specifier: ^33.0.0
-        version: 33.4.11
 
 packages:
 

@@ -6,6 +6,7 @@ import { api, isTouch, normalizeImage, type AssetDetail, type AssetSummary } fro
 import { liftSubject, cutoutRgba, tuneMatte, DEFAULT_TOLERANCE, type Matte } from '@glbforge/core/matte';
 import { sniffFileKind, isImageKind, describeBytes, type FileKind } from '@glbforge/core/sniff';
 import type { GenTask } from '../App';
+import { generationName, isSvg } from '../generation';
 
 // Neither the name nor the MIME type is the authority: a phone picker can hand
 // over `image` with no extension and an empty `type`, and a Files provider can
@@ -113,7 +114,7 @@ export function AssetRail(props: {
   genCosts?: Record<string, number>;
   onDismissTask: (taskId: string) => void;
   history?: Array<{ task_id: string; kind: string; created_at: number }>;
-  onReimport?: (taskId: string) => Promise<void>;
+  onReimport?: (taskId: string, kind: string) => Promise<void>;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const touch = isTouch();
@@ -185,8 +186,11 @@ export function AssetRail(props: {
         setPhotoHint(false);
         setPreviewMatte(null);
         setAutoTuned(null);
-        // SVGs are flat by definition; Meshy wants raster input anyway.
-        if (props.meshyAvailable && !image.name.toLowerCase().endsWith('.svg')) {
+        // Every image gets the choice when there is one to make — an SVG
+        // too. It used to be forged on sight ("flat by definition"), which
+        // also meant its forge options and the generators could never be
+        // reached; a generator is sent a PNG of it (see `generate`).
+        if (props.meshyAvailable) {
           setPending(image);
         } else {
           await extrude(image);
@@ -244,10 +248,13 @@ export function AssetRail(props: {
     };
   }, []);
 
-  const loadExample = () => {
-    const file = new File([EXAMPLE_SVG], 'glbforge-cube.svg', { type: 'image/svg+xml' });
-    return ingest([file]);
-  };
+  // Straight to the forge, not through `ingest`: the button promises an
+  // instant result, and a panel of choices in front of it is not one.
+  const loadExample = () => extrude({
+    name: 'glbforge-cube.svg',
+    bytes: new TextEncoder().encode(EXAMPLE_SVG).buffer as ArrayBuffer,
+    mime: 'image/svg+xml',
+  });
 
   const roots = props.assets.filter((a) => !a.parentId);
   const childrenOf = (id: string) => props.assets.filter((a) => a.parentId === id);
@@ -367,11 +374,14 @@ export function AssetRail(props: {
             <option value="rubber">rubber</option>
           </select>
           {canGenerate && Object.keys(props.generators ?? {}).length > 1 && (
-            <select value={genModel} onChange={(e) => setGenModel(e.target.value)}>
-              {props.generators?.meshy && <option value="meshy">Meshy 7 — richest textures</option>}
-              {props.generators?.hunyuan && <option value="hunyuan">Hunyuan3D-2 — open, high quality</option>}
-              {props.generators?.trellis && <option value="trellis">TRELLIS — open, balanced</option>}
-            </select>
+            <label className="choice-field">
+              <span>generator for true 3D</span>
+              <select value={genModel} onChange={(e) => setGenModel(e.target.value)}>
+                {props.generators?.meshy && <option value="meshy">Meshy 7 — richest textures</option>}
+                {props.generators?.hunyuan && <option value="hunyuan">Hunyuan3D-2 — open, high quality</option>}
+                {props.generators?.trellis && <option value="trellis">TRELLIS — open, balanced</option>}
+              </select>
+            </label>
           )}
           {canGenerate && (
           <button className={photoHint ? undefined : 'ghost'} onClick={() => { void props.onGenerate(pending.name, pending.bytes, pending.mime, pbr, genModel); setPending(null); }}>
@@ -379,6 +389,7 @@ export function AssetRail(props: {
               {genModel === 'meshy'
                 ? `~5–10 min · ${pbr ? (props.genCosts?.pbr ?? 3) + ' credits (PBR)' : (props.genCosts?.textured ?? 2) + ' credits'}`
                 : `~1–3 min · ${props.genCosts?.[genModel] ?? 1} credit${(props.genCosts?.[genModel] ?? 1) > 1 ? 's' : ''}`}
+              {isSvg(pending) ? ' · your SVG is sent as a PNG' : ''}
             </span>
           </button>
           )}
@@ -407,8 +418,8 @@ export function AssetRail(props: {
       {(props.history?.length ?? 0) > 0 && <div className="rail-section">Your generations</div>}
       {props.history?.map((h) => (
         <div key={h.task_id} className="asset task" title={new Date(h.created_at).toLocaleString()}>
-          <span className="asset-name">☁ meshy-{h.task_id.slice(0, 8)}</span>
-          <span className="asset-score" style={{ cursor: 'pointer' }} onClick={() => void props.onReimport?.(h.task_id)}>import</span>
+          <span className="asset-name">☁ {generationName(h.kind, h.task_id)}</span>
+          <span className="asset-score" style={{ cursor: 'pointer' }} onClick={() => void props.onReimport?.(h.task_id, h.kind)}>import</span>
         </div>
       ))}
 

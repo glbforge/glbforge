@@ -67,6 +67,7 @@ import {
   snapshotScene,
   toStl,
   toUsdz,
+  usdzSizeNote,
   usageFile,
   validateScene,
   type AnalysisResult,
@@ -873,16 +874,18 @@ export function createServer(): McpServer {
     const post = postValidation(afterIr, { container, layer });
     const errors = [...usdzDiagnostics(result.warnings, beforeIr, result), ...post.diagnostics];
     if (dry_run) errors.push(diag('DRY_RUN', '/Asset', `dry_run: ${out} was not written.`));
+    const sizeNote = usdzSizeNote(result, 'jpeg=true');
     return reply({
       out, bytes: result.usdz.byteLength, sha256: sha256(result.usdz), format: result.format, files: result.files,
       meshes: result.meshes, triangles: result.triangles, materials: result.materials, textures: result.textures,
       skeletons: result.skeletons, frames: result.frames,
+      texture_bytes: { source: result.textureBytes.source, packed: result.textureBytes.packed, jpeg_eligible: result.textureBytes.jpegEligible },
       warnings: result.warnings,
       hint: 'Serve it and reference from <model-viewer ios-src>; iOS Safari opens it in AR Quick Look.',
       dry_run, written: !dry_run,
       diff: diffScenes(beforeSnap, afterIr),
       post_validation: post.validation,
-    }, `${dry_run ? 'Would export' : 'Exported'} ${basename(path)} → ${basename(out)} (${result.format}, ${(result.usdz.byteLength / 1048576).toFixed(2)} MB): ${plural(result.meshes, 'mesh')}, ${plural(result.materials, 'material')}, ${plural(result.textures, 'texture')}${result.skeletons ? `, ${plural(result.skeletons, 'skeleton')} + ${result.frames}-frame clip` : ''}; ${post.validation.arkit_compatible ? 'AR Quick Look compatible' : 'NOT AR Quick Look compatible'}, ${severityTail(errors)}`, { image: image?.image, errors });
+    }, `${dry_run ? 'Would export' : 'Exported'} ${basename(path)} → ${basename(out)} (${result.format}, ${(result.usdz.byteLength / 1048576).toFixed(2)} MB): ${plural(result.meshes, 'mesh')}, ${plural(result.materials, 'material')}, ${plural(result.textures, 'texture')}${result.skeletons ? `, ${plural(result.skeletons, 'skeleton')} + ${result.frames}-frame clip` : ''}; ${post.validation.arkit_compatible ? 'AR Quick Look compatible' : 'NOT AR Quick Look compatible'}, ${severityTail(errors)}${sizeNote ? `. ${sizeNote}` : ''}`, { image: image?.image, errors });
   });
 
   tool('animate', {

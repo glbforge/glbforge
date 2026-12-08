@@ -1,4 +1,5 @@
 /** Thin client for the `glbforge ui` local API. */
+import { isSvg, svgRasterSize } from './generation';
 
 export interface AssetSummary {
   id: string;
@@ -270,6 +271,37 @@ export async function normalizeImage(file: File, bytes: ArrayBuffer, kind?: File
       bytes: await png.arrayBuffer(),
       mime: 'image/png',
     };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * The image a generator is sent. The generators take raster input, so an SVG
+ * is drawn to a PNG first — at its own aspect ratio, transparent where the
+ * artwork is — and everything else passes through untouched. The forge never
+ * goes through here: it traces the SVG itself.
+ */
+export async function rasterizeForGeneration(image: { name: string; bytes: ArrayBuffer; mime: string }): Promise<{
+  name: string; bytes: ArrayBuffer; mime: string;
+}> {
+  if (!isSvg(image)) return image;
+  const url = URL.createObjectURL(new Blob([image.bytes], { type: 'image/svg+xml' }));
+  try {
+    const picture = new Image();
+    await new Promise<void>((resolve, reject) => {
+      picture.onload = () => resolve();
+      picture.onerror = () => reject(new Error(`Could not draw ${image.name} to send it to a generator.`));
+      picture.src = url;
+    });
+    const { width, height } = svgRasterSize(picture.naturalWidth, picture.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')!.drawImage(picture, 0, 0, width, height);
+    const png: Blob = await new Promise((resolve, reject) =>
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('png encode failed'))), 'image/png'));
+    return { name: image.name.replace(/\.[^.]+$/, '') + '.png', bytes: await png.arrayBuffer(), mime: 'image/png' };
   } finally {
     URL.revokeObjectURL(url);
   }
