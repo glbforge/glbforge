@@ -16,6 +16,25 @@
   still recognises a Tripo-family export: that is about files, not about what
   can be generated.
 
+### Added
+
+- **Guides on glbforge.dev.** Four pages under `/guides/`, each answering one
+  question people ask before they know the tool exists, with commands that
+  were run and output that was copied: GLB to USDZ without a Mac, shrinking
+  an AI-generated model (a worked example, 89.4 MB to 2.4 MB at 96.9% SSIM),
+  linting GLB files in CI, and gltfpack vs glTF Transform vs GLBForge on one
+  file. The comparison is measured and says what it found: at the same
+  triangle count the three outputs score the same and GLBForge's file is 19
+  to 39% larger (it generates missing normals and keeps normal maps at a
+  higher quality); what differs is that only GLBForge takes its numbers from
+  a budget and measures the result. The pages are generated from
+  `docs/guides/*.md` by `pnpm docs:sync`, and `pnpm docs:check` fails when a
+  page, the index or the sitemap is out of step. `scripts/markdown.mjs`
+  renders fenced code blocks for them.
+- **`glama.json`** names the maintainer for the Glama MCP directory.
+- `glbforge init` ends with one line asking for a star, when it changed
+  something and is not in `--json` or `--dry-run`.
+
 ### Changed
 
 - **USDZ export says where the bytes went.** USDZ cannot carry WebP, so an

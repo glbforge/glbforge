@@ -429,15 +429,15 @@ Shells 1 → 44: 43 new separate pieces.
       <div class="grid" style="grid-template-columns:1fr">
         <div class="card">
           <h3>How do I reduce the file size of a GLB or glTF model for the web?</h3>
-          <p><code>npx glbforge optimize model.glb</code> — weld, simplify to a triangle budget, smooth normals, WebP or GPU-resident KTX2 textures, meshopt compression. Typically 90%+ smaller, and the visual loss is <a href="#measured">measured with SSIM</a> rather than claimed. Pure Node, no Blender.</p>
+          <p><code>npx glbforge optimize model.glb</code> — weld, simplify to a triangle budget, smooth normals, WebP or GPU-resident KTX2 textures, meshopt compression. Typically 90%+ smaller, and the visual loss is <a href="#measured">measured with SSIM</a> rather than claimed. Pure Node, no Blender. <a href="/guides/shrink-ai-generated-3d-model/">Worked example →</a></p>
         </div>
         <div class="card">
           <h3>How do I convert a GLB to USDZ for iOS AR Quick Look?</h3>
-          <p><code>npx glbforge usdz model.glb</code> — the binary USDZ crate written in pure TypeScript, with UsdPreviewSurface materials, skeletons, blend shapes and baked animation as time samples. No macOS, no Reality Converter, no USD toolchain; runs in CI or in the browser <a href="/studio/">Studio</a>, and verified on-device.</p>
+          <p><code>npx glbforge usdz model.glb</code> — the binary USDZ crate written in pure TypeScript, with UsdPreviewSurface materials, skeletons, blend shapes and baked animation as time samples. No macOS, no Reality Converter, no USD toolchain; runs in CI or in the browser <a href="/studio/">Studio</a>, and verified on-device. <a href="/guides/glb-to-usdz/">Full guide, with file sizes →</a></p>
         </div>
         <div class="card">
           <h3>Is there a glTF/GLB linter or validator I can run in CI?</h3>
-          <p><code>npx glbforge analyze model.glb --profile mobile-hero</code> exits non-zero over budget, so it drops into CI like a linter — named rules with fixes, <a href="/budgets/">versioned budget contracts</a>, and a GitHub Action that posts a report card on the PR and can open one with the optimized files.</p>
+          <p><code>npx glbforge analyze model.glb --profile mobile-hero</code> exits non-zero over budget, so it drops into CI like a linter — named rules with fixes, <a href="/budgets/">versioned budget contracts</a>, and a GitHub Action that posts a report card on the PR and can open one with the optimized files. <a href="/guides/lint-gltf-in-ci/">CI guide →</a></p>
         </div>
         <div class="card">
           <h3>How do I turn a logo or PNG into a watertight 3D model for printing?</h3>
@@ -445,7 +445,7 @@ Shells 1 → 44: 43 new separate pieces.
         </div>
         <div class="card">
           <h3>What's an alternative to gltfpack, with a quality check?</h3>
-          <p>GLBForge runs the same class of pipeline — weld, meshopt simplification, KTX2, meshopt compression — and adds what gltfpack does not: an SSIM fidelity gate and versioned budgets that fail CI. MIT, pure Node, and also an MCP server and a GitHub Action.</p>
+          <p>GLBForge runs the same class of pipeline — weld, meshopt simplification, KTX2, meshopt compression — and adds what gltfpack does not: an SSIM fidelity gate and versioned budgets that fail CI. MIT, pure Node, and also an MCP server and a GitHub Action. <a href="/guides/gltfpack-vs-gltf-transform-vs-glbforge/">Same file, three tools, measured →</a></p>
         </div>
         <div class="card">
           <h3>Can an AI agent inspect and optimize 3D models over MCP?</h3>
@@ -464,6 +464,7 @@ Shells 1 → 44: 43 new separate pieces.
       <a href="https://github.com/glbforge/glbforge">GitHub</a>
       <a href="https://www.npmjs.com/package/glbforge">npm</a>
       <a href="https://github.com/glbforge/glbforge/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="/guides/">Guides</a>
       <a href="/budgets/">Budgets</a>
       <a href="/terms/">Terms</a>
       <a href="/privacy/">Privacy</a>
