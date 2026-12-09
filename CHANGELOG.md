@@ -55,12 +55,14 @@
   generations" and when imported. Every one used to be called `meshy-…`.
 
 - **Meshy generation moves to Meshy API v2.** Meshy has announced that every
-  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r6`)
+  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r7`)
   and `@glbforge/meshy` create image-to-3D, remesh and retexture tasks under
   `/openapi/v2/`, read the balance from `/openapi/v2/balance`, and read every
   task through v2's single route, `/openapi/v2/tasks/{id}`. Meshy documents
-  that route as serving ids created on v1; the worker also retries a 404 on
-  the v1 route, so a generation in flight across the deploy still resolves.
+  that route as serving ids created on v1. For its first days on v2 the
+  worker also retried a 404 on the v1 route, so a generation in flight across
+  the deploy still resolved; `r7` drops that retry, and with it the last v1
+  call.
   Refunds are unchanged: a `FAILED` or `CANCELED` task is paid back once.
   What differs for a caller of `@glbforge/meshy`:
   - v2 will not texture without a named texture model. The client and the

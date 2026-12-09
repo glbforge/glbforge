@@ -364,11 +364,6 @@ describe('generation credits', () => {
     const seedV1Row = (id: string) => sqlite.prepare(
       'INSERT INTO tasks (task_id, user_id, kind, created_at, cost, refunded) VALUES (?, ?, ?, ?, ?, 0)',
     ).run(id, UID, 'image-to-3d', 0, 2);
-    // A v1 read: results at the top level, no `output`.
-    const v1Task = (status: string) => reply({
-      id: 'old', status, progress: 100, task_error: { message: '' },
-      model_urls: { glb: 'https://cdn.example/old.glb' }, thumbnail_url: '', texture_urls: null,
-    });
 
     it('resolves through the v2 tasks route, which Meshy documents as serving v1 ids', async () => {
       seedV1Row('old-1');
@@ -381,35 +376,24 @@ describe('generation credits', () => {
       ]);
     });
 
-    it('falls back to the v1 route it was created under if v2 says 404', async () => {
-      seedV1Row('old-2');
-      upstream = (url) => url.includes('/openapi/v2/') ? v2Error('not_found', 'task_not_found', 'Task not found', 404)
-        : url.endsWith('/openapi/v1/image-to-3d/old-2') ? v1Task('SUCCEEDED')
-        : url === 'https://cdn.example/old.glb' ? new Response('old-bytes')
-        : reply({}, 500);
-      expect(await (await poll('old-2')).json()).toMatchObject({ status: 'SUCCEEDED', progress: 100 });
-      expect(await (await poll('old-2', true)).text()).toBe('old-bytes');
-    });
-
-    it('is refunded once when it turns out to have failed, on either route', async () => {
+    it('is refunded once when it turns out to have failed', async () => {
       seedV1Row('old-3');
-      seedV1Row('old-4');
-      upstream = (url) => url.endsWith('/openapi/v2/tasks/old-3') ? v2Task('FAILED', { task_error: TASK_FAILED })
-        : url.includes('/openapi/v2/') ? v2Error('not_found', 'task_not_found', 'Task not found', 404)
-        : v1Task('FAILED');
-      for (const id of ['old-3', 'old-4']) {
-        expect(await (await poll(id)).json()).toMatchObject({ status: 'FAILED' });
-        expect(await (await poll(id)).json()).toMatchObject({ status: 'FAILED' });
-      }
-      expect(credits()).toBe(14); // 10 + 2 + 2, each paid back exactly once
+      upstream = () => v2Task('FAILED', { task_error: TASK_FAILED });
+      expect(await (await poll('old-3')).json()).toMatchObject({ status: 'FAILED' });
+      expect(await (await poll('old-3')).json()).toMatchObject({ status: 'FAILED' });
+      expect(credits()).toBe(12); // 10 + 2, paid back exactly once
     });
 
-    it('a task neither route knows is a failed status check: no refund, no "failed"', async () => {
+    it('a task Meshy no longer has is a failed status check: no refund, no "failed", and no call to v1', async () => {
       seedV1Row('old-5');
       upstream = () => v2Error('not_found', 'task_not_found', 'Task not found', 404);
       expect((await poll('old-5')).status).toBe(502);
-      expect(await (await poll('old-5')).json()).toEqual({ error: 'status check failed (HTTP 404)' });
+      expect(await (await poll('old-5', true)).json()).toEqual({ error: 'status check failed (HTTP 404)' });
       expect(credits()).toBe(10);
+      expect(upstreamCalls).toEqual([
+        'GET https://api.meshy.ai/openapi/v2/tasks/old-5',
+        'GET https://api.meshy.ai/openapi/v2/tasks/old-5',
+      ]);
     });
   });
 
