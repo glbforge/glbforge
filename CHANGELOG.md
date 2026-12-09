@@ -18,6 +18,21 @@
 
 ### Changed
 
+- **The companion's gestures move like something alive, and a model can bring
+  its own.** The procedural gestures used to shift the model as a block from
+  its centre. They now turn and squash about its base, gather before they go,
+  stretch in the air and squash where they land, and are chased through a
+  spring so every stop overshoots and settles. Five new ones give each hook
+  kind its own move: `cheer` when a session finishes (a hop with a full
+  turn), `beckon` when it needs you, `slump` on an API failure, `perk` when
+  one starts, `bow` when one closes (`/emote`, `companion_emote` and the
+  embedded brain accept all ten). A model that has a clip named for a gesture
+  plays it in place of the procedural move, for `/emote`, clicks, fidgets and
+  hooks alike, and a clip named for a hook kind (`done`, `attention`, `error`,
+  `info`, `bye`) plays for that kind: a rigged character waves an arm where a
+  statue rocks. Fixed on the way: a one-shot clip now holds its last frame
+  while idle fades back in, so a skinned model no longer flashes its bind
+  pose for a quarter of a second after every reaction.
 - **USDZ export says where the bytes went.** USDZ cannot carry WebP, so an
   optimized GLB's color maps grow back to PNG size on export: a 0.5 MB
   `.web.glb` with one 236 KB WebP map came out at 5.7 MB, 4.3 MB of it one

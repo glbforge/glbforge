@@ -7,8 +7,8 @@
     html, body { margin: 0; width: 100%; height: 100%; background: transparent; overflow: hidden; -webkit-user-select: none; user-select: none; font: 13px/1.35 -apple-system, "Segoe UI", system-ui, sans-serif; }
     canvas { display: block; width: 100%; height: 100%; cursor: grab; }
     canvas.dragging { cursor: grabbing; }
-    #bubble { position: absolute; left: 50%; top: 4%; transform: translateX(-50%) scale(0.9); max-width: 84%; padding: 8px 12px; border-radius: 14px;
-      background: rgba(255,255,255,0.96); color: #1a1a1a; box-shadow: 0 2px 12px rgba(0,0,0,0.25); opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; text-align: center; white-space: pre-wrap; word-break: break-word; }
+    #bubble { position: absolute; left: 50%; top: 4%; transform: translateX(-50%) translateY(8px) scale(0.6); transform-origin: 50% 100%; max-width: 84%; padding: 8px 12px; border-radius: 14px;
+      background: rgba(255,255,255,0.96); color: #1a1a1a; box-shadow: 0 2px 12px rgba(0,0,0,0.25); opacity: 0; transition: opacity .16s, transform .32s cubic-bezier(.3, 1.7, .5, 1); pointer-events: none; text-align: center; white-space: pre-wrap; word-break: break-word; }
     #bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
     #bubble.long { font-size: 11.5px; }
     #bubble::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; background: inherit; transform: translateX(-50%) rotate(45deg); box-shadow: 2px 2px 4px rgba(0,0,0,0.08); }
