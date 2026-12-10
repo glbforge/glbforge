@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.0 — 2026-12-07 — smaller files, a provider leaves, Meshy moves to v2
+## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
 
 What moves for an existing user: every optimized file is smaller and its
 bytes differ from 0.9.0's (same decoder, same measured fidelity), so a pinned
