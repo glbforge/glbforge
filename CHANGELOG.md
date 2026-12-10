@@ -2,20 +2,6 @@
 
 ## Unreleased
 
-### Removed
-
-- **TripoSR is gone from every surface that offered it.** fal.ai stopped
-  hosting `fal-ai/triposr`: a submit now answers 404 `Application "triposr"
-  not found`, so `glbforge gen --model triposr`, `ship --model triposr`, the
-  MCP's `generate_image_to_3d` with `model: "triposr"` and the hosted Studio's
-  "TripoSR — fastest" option could only fail. The model is removed from
-  `FAL_MODELS` in `@glbforge/meshy`, from the CLI and MCP model lists (the
-  MCP's input schema now accepts `hunyuan | trellis`), from the hosted
-  worker's provider list and prices, and from the docs. The CLI says why when
-  asked for it by name. Hunyuan3D-2 and TRELLIS are unchanged. `detectGenerator`
-  still recognises a Tripo-family export: that is about files, not about what
-  can be generated.
-
 ### Added
 
 - **Guides on glbforge.dev.** Four pages under `/guides/`, each answering one
@@ -35,8 +21,46 @@
 - `glbforge init` ends with one line asking for a star, when it changed
   something and is not in `--json` or `--dry-run`.
 
+## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
+
+What moves for an existing user: every optimized file is smaller and its
+bytes differ from 0.9.0's (same decoder, same measured fidelity), so a pinned
+`sha256` of an earlier output will not match. `triposr` is no longer a model
+you can ask for. `@glbforge/meshy` talks to Meshy's API v2, which changes a
+few parameters and types (listed under Changed). Budget profiles and rule
+packs are unchanged.
+
+### Removed
+
+- **TripoSR is gone from every surface that offered it.** fal.ai stopped
+  hosting `fal-ai/triposr`: a submit now answers 404 `Application "triposr"
+  not found`, so `glbforge gen --model triposr`, `ship --model triposr`, the
+  MCP's `generate_image_to_3d` with `model: "triposr"` and the hosted Studio's
+  "TripoSR — fastest" option could only fail. The model is removed from
+  `FAL_MODELS` in `@glbforge/meshy`, from the CLI and MCP model lists (the
+  MCP's input schema now accepts `hunyuan | trellis`), from the hosted
+  worker's provider list and prices, and from the docs. The CLI says why when
+  asked for it by name. Hunyuan3D-2 and TRELLIS are unchanged. `detectGenerator`
+  still recognises a Tripo-family export: that is about files, not about what
+  can be generated.
+
 ### Changed
 
+- **The companion's gestures move like something alive, and a model can bring
+  its own.** The procedural gestures used to shift the model as a block from
+  its centre. They now turn and squash about its base, gather before they go,
+  stretch in the air and squash where they land, and are chased through a
+  spring so every stop overshoots and settles. Five new ones give each hook
+  kind its own move: `cheer` when a session finishes (a hop with a full
+  turn), `beckon` when it needs you, `slump` on an API failure, `perk` when
+  one starts, `bow` when one closes (`/emote`, `companion_emote` and the
+  embedded brain accept all ten). A model that has a clip named for a gesture
+  plays it in place of the procedural move, for `/emote`, clicks, fidgets and
+  hooks alike, and a clip named for a hook kind (`done`, `attention`, `error`,
+  `info`, `bye`) plays for that kind: a rigged character waves an arm where a
+  statue rocks. Fixed on the way: a one-shot clip now holds its last frame
+  while idle fades back in, so a skinned model no longer flashes its bind
+  pose for a quarter of a second after every reaction.
 - **USDZ export says where the bytes went.** USDZ cannot carry WebP, so an
   optimized GLB's color maps grow back to PNG size on export: a 0.5 MB
   `.web.glb` with one 236 KB WebP map came out at 5.7 MB, 4.3 MB of it one

@@ -12,7 +12,7 @@
 > 28-tool MCP server, and a GitHub Action.
 
 Key facts (December 2026, in step with the repository's main branch — the
-0.9.0 line. Main can carry work that is merged but not yet released, so
+0.10.0 line. Main can carry work that is merged but not yet released, so
 `npm view glbforge version` says what is published and the CHANGELOG's
 Unreleased section says what is waiting. This file is updated with the code:
 anything not listed here is not shipped):
@@ -232,3 +232,4 @@ Task pages with commands that were run and their real output:
 - Studio (in-browser): https://glbforge.dev/studio
 - Source (MIT): https://github.com/glbforge/glbforge
 - npm: https://www.npmjs.com/package/glbforge
+- Instagram (official account, @glbforge.dev): https://www.instagram.com/glbforge.dev/

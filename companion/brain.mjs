@@ -52,7 +52,7 @@ export async function createBrain({ body, log = () => {}, model = process.env.GL
     if (!glbforgeClient) {
       const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
       const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
-      const c = new Client({ name: 'glbforge-companion-brain', version: '0.9.0' });
+      const c = new Client({ name: 'glbforge-companion-brain', version: '0.10.0' });
       await c.connect(new StdioClientTransport({ ...glbforgeServer, stderr: 'ignore' }));
       glbforgeClient = c;
     }
@@ -68,8 +68,8 @@ export async function createBrain({ body, log = () => {}, model = process.env.GL
       tool('say', 'Show text in your speech bubble now (an interim remark while you work; your final reply is shown automatically). Keep it under ~120 characters.',
         { text: z.string().max(280), seconds: z.number().positive().max(60).optional() },
         async (a) => text(await body.say(a)), { annotations: { readOnlyHint: false, openWorldHint: false } }),
-      tool('emote', 'A quick physical gesture: hop (joy / done), spin (excited), nod (yes), shake (no), wave (hello / goodbye). Works on any model.',
-        { gesture: z.enum(['hop', 'spin', 'nod', 'shake', 'wave']) },
+      tool('emote', 'A quick physical gesture: hop (joy), cheer (done), nod (yes), perk (something started), shake (no), slump (it broke), wave (hello / goodbye), beckon (you are needed), spin (excited), bow (goodbye). Works on any model.',
+        { gesture: z.enum(['hop', 'cheer', 'nod', 'perk', 'shake', 'slump', 'wave', 'beckon', 'spin', 'bow']) },
         async (a) => text(await body.emote(a)), { annotations: { readOnlyHint: false, openWorldHint: false } }),
       tool('play', 'Play one of your baked animation clips by name (see status().clips). loop=false plays it once and returns to idle.',
         { clip: z.string(), loop: z.boolean().default(false) },
