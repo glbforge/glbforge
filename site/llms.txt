@@ -219,3 +219,4 @@ anything not listed here is not shipped):
 - Studio (in-browser): https://glbforge.dev/studio
 - Source (MIT): https://github.com/glbforge/glbforge
 - npm: https://www.npmjs.com/package/glbforge
+- Instagram (official account, @glbforge.dev): https://www.instagram.com/glbforge.dev/
