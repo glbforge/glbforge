@@ -211,5 +211,10 @@ export function registerInitCommand(program: Command): void {
       if (!opts.dryRun && result.changes.some((c) => c.file === '.mcp.json' && c.status !== 'unchanged')) {
         console.log('  restart Claude Code (or reload MCP servers) to pick up the glbforge server.');
       }
+      // Asked once per project, at the one command a project runs once — never
+      // on a verb that runs in a loop or in CI, and never in --json output.
+      if (!opts.dryRun && result.changes.some((c) => c.status !== 'unchanged')) {
+        console.log('  open source (MIT): a star helps the next person find it — https://github.com/glbforge/glbforge');
+      }
     });
 }

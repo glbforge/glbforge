@@ -213,9 +213,22 @@ anything not listed here is not shipped):
   only sign-in, credits, and explicitly-submitted generation images touch servers;
   no trackers; user content is never used for model training)
 
+## Guides
+
+Task pages with commands that were run and their real output:
+
+- GLB to USDZ for AR Quick Look, no Mac: https://glbforge.dev/guides/glb-to-usdz/
+- Shrink an AI-generated model (worked example, 89.4 MB to 2.4 MB):
+  https://glbforge.dev/guides/shrink-ai-generated-3d-model/
+- Lint GLB / glTF in CI: https://glbforge.dev/guides/lint-gltf-in-ci/
+- gltfpack vs glTF Transform vs GLBForge on one file, measured (GLBForge is
+  not the smallest at matched settings; the page says what differs):
+  https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/
+
 ## Links
 
 - Site: https://glbforge.dev
+- Guides: https://glbforge.dev/guides/
 - Studio (in-browser): https://glbforge.dev/studio
 - Source (MIT): https://github.com/glbforge/glbforge
 - npm: https://www.npmjs.com/package/glbforge

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>gltfpack vs glTF Transform vs GLBForge: same file, measured — GLBForge</title>
+  <meta name="description" content="One AI-generated model, three optimizers, every output measured for size, triangle count and visual fidelity (SSIM). GLBForge is not the smallest at matched settings; this page shows the numbers and what actually differs." />
+  <link rel="canonical" href="https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="GLBForge" />
+  <meta property="og:title" content="gltfpack vs glTF Transform vs GLBForge: same file, measured" />
+  <meta property="og:description" content="One AI-generated model, three optimizers, every output measured for size, triangle count and visual fidelity (SSIM). GLBForge is not the smallest at matched settings; this page shows the numbers and what actually differs." />
+  <meta property="og:url" content="https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/" />
+  <meta property="og:image" content="https://glbforge.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    h1 { font-size: 30px; line-height: 1.25; margin-bottom: 18px; }
+    h2 { font-size: 22px; margin: 34px 0 10px; } h3 { font-size: 17px; margin: 26px 0 8px; color: var(--accent); }
+    p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
+    code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+    pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--dim); font-weight: 600; }
+    footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+</head>
+<body><div class="wrap">
+  <p class="top"><a href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55,18.5 32,32 9,18.5" fill="#63b3ff"/><polygon points="55,18.5 55,45.5 32,59 32,32" fill="#7c5cff"/><polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/></svg> GLBForge</a><a href="/guides/">Guides</a><a href="/studio/">Studio</a><a href="/budgets/">Budgets</a><a href="https://github.com/glbforge/glbforge">GitHub</a></p>
+  <h1>gltfpack vs glTF Transform vs GLBForge: same file, measured</h1>
+  <p>Three open-source tools optimize a GLB for the web. This page runs all three on the same AI-generated model and measures every output the same way. The short version:</p>
+  <ul><li><strong>At the same triangle count the outputs are visually equivalent, and where the tools compress the same data their files are within about 40% of each other. GLBForge's file is not the smallest.</strong></li><li><strong>What differs is what a tool does when you give it no numbers.</strong> Only GLBForge picks a target from a budget, and only GLBForge measures whether the result still looks like the original and fails when it does not.</li></ul>
+  <p>GLBForge is built on glTF Transform and on meshoptimizer, the library behind gltfpack. It is not a different compressor; it is a decision layer on top of the same ones.</p>
+  <h2>The test</h2>
+  <ul><li><strong>Files:</strong> two versions of one Meshy export from this project's test fixtures. Both have 1,993,468 triangles. One is geometry only (34.2 MB, no normals). One is textured (89.4 MB, with 4096 px color and normal maps and a 2048 px roughness map).</li><li><strong>Versions:</strong> gltfpack 1.3.0 (the npm build), glTF Transform CLI 4.5.1, GLBForge 0.10.0.</li><li><strong>Measurement:</strong> every output was measured by the same commands, <code>glbforge analyze</code> for size and triangles and <code>glbforge verify &lt;output&gt; &lt;original&gt;</code> for fidelity. Fidelity is SSIM between renders of the two files from four fixed cameras; the table gives the mean and the weakest view. Sizes use 1 MB = 1,048,576 bytes.</li><li><strong>Limits of the measurement:</strong> the renderer is GLBForge's own. It shades shape and base color only, so it cannot see differences in normal or roughness maps. Times are single runs on one laptop and are a rough guide.</li></ul>
+  <h2>With no settings: what each tool does by default</h2>
+  <table><thead><tr><th>Command</th><th>File</th><th>Triangles</th><th>SSIM mean / weakest</th><th>Time</th></tr></thead><tbody><tr><td><code>gltfpack -cc</code></td><td>5.3 MB</td><td>1,993,468</td><td>99.9% / 99.9%</td><td>2 s</td></tr><tr><td><code>gltf-transform optimize</code></td><td>2.6 MB</td><td>847,850</td><td>99.5% / 99.4%</td><td>4 s</td></tr><tr><td><code>glbforge optimize --profile mobile-hero</code></td><td>0.6 MB</td><td>149,996</td><td>98.1% / 98.0%</td><td>10 s</td></tr></tbody></table>
+  <p>Geometry-only file. gltfpack compresses and leaves the triangle count alone unless asked. glTF Transform simplifies until a small error bound. GLBForge simplifies to the profile's cap of 150,000 triangles, then checks the result against the profile's fidelity floor of 94%.</p>
+  <p>The same three commands on the textured file:</p>
+  <table><thead><tr><th>Command</th><th>File</th><th>Triangles</th><th>Textures</th><th>SSIM mean / weakest</th><th>Time</th></tr></thead><tbody><tr><td><code>gltfpack -cc</code></td><td>27.4 MB</td><td>1,993,468</td><td>17.5 MB, unchanged</td><td>99.5% / 99.3%</td><td>1 s</td></tr><tr><td><code>gltf-transform optimize --texture-compress webp</code></td><td>6.7 MB</td><td>908,408</td><td>0.7 MB</td><td>98.9% / 98.8%</td><td>9 s</td></tr><tr><td><code>glbforge optimize --profile mobile-hero</code></td><td>2.4 MB</td><td>149,968</td><td>1.1 MB</td><td>96.9% / 96.1%</td><td>12 s</td></tr></tbody></table>
+  <p>Only the GLBForge output is inside the <code>mobile-hero</code> budget (150,000 triangles, 6 MB) in either table, because it is the only one of the three commands that was given a budget.</p>
+  <h2>With the same triangle target</h2>
+  <p>Here the other two tools are asked for the triangle count GLBForge chose (a ratio of 0.07525).</p>
+  <p>Geometry-only file:</p>
+  <table><thead><tr><th>Command</th><th>File</th><th>Triangles</th><th>SSIM mean / weakest</th></tr></thead><tbody><tr><td><code>gltfpack -cc -si 0.07525</code></td><td>455 KB</td><td>150,002</td><td>98.1% / 98.0%</td></tr><tr><td><code>gltf-transform optimize --simplify-ratio 0.07525 --simplify-error 0.01</code></td><td>486 KB</td><td>150,002</td><td>98.1% / 98.0%</td></tr><tr><td><code>glbforge optimize --profile mobile-hero</code></td><td>633 KB</td><td>149,996</td><td>98.1% / 98.0%</td></tr></tbody></table>
+  <p>GLBForge's file is 39% larger than gltfpack's. The reason is one attribute: the source has no normals, GLBForge generates smooth normals so the model is lit correctly in a viewer, and the other two outputs contain positions only. gltfpack can generate normals with <code>-gn</code>.</p>
+  <p>Textured file:</p>
+  <table><thead><tr><th>Command</th><th>File</th><th>Triangles</th><th>Textures</th><th>SSIM mean / weakest</th></tr></thead><tbody><tr><td><code>gltfpack -cc -si 0.07525</code></td><td>18.6 MB</td><td>150,004</td><td>17.5 MB, unchanged</td><td>97.5% / 97.0%</td></tr><tr><td><code>gltf-transform optimize --texture-compress webp --texture-size 2048 --simplify-ratio 0.07525 --simplify-error 0.01</code></td><td>2.0 MB</td><td>149,996</td><td>0.7 MB</td><td>96.9% / 96.2%</td></tr><tr><td><code>glbforge optimize --profile mobile-hero</code></td><td>2.4 MB</td><td>149,968</td><td>1.1 MB</td><td>96.9% / 96.1%</td></tr></tbody></table>
+  <p>GLBForge's file is 19% larger than glTF Transform's. The geometry is the same size in both; the difference is the textures, mostly the normal map, which GLBForge encodes at a higher WebP quality (547 KB against 186 KB). Whether that extra quality is visible is not something this measurement can tell you.</p>
+  <p>About gltfpack's textures: the npm build of gltfpack cannot write WebP and says so, which is why its textures are unchanged here. A native build can, and gltfpack can also write KTX2. Neither was measured: the first needs a separately downloaded binary, and the measuring renderer cannot decode KTX2.</p>
+  <h2>What this means in practice</h2>
+  <ul><li><strong>If you already know your triangle target and texture size</strong>, all three tools get you to an equivalent file. gltfpack is the fastest and, for geometry, the smallest.</li><li><strong>If you do not</strong>, the question is what the tool does for you. GLBForge takes the numbers from a named, versioned budget, generates what the file is missing, renders before and after, and exits non-zero when the result is over budget or under the fidelity floor. That is the part that lets it run unattended in CI or under an AI agent.</li><li><strong>The measuring step works on any tool's output.</strong> <code>npx glbforge verify optimized.glb original.glb</code> scores a file made by gltfpack or glTF Transform the same way, as it did for every row above.</li></ul>
+  <h2>Reproduce it</h2>
+  <pre><code>npx gltfpack -i model.glb -o out.gltfpack.glb -cc -si 0.07525
+npx @gltf-transform/cli optimize model.glb out.gt.glb --texture-compress webp --texture-size 2048 --simplify-ratio 0.07525 --simplify-error 0.01
+npx glbforge optimize model.glb --profile mobile-hero
+npx glbforge verify out.gltfpack.glb model.glb</code></pre>
+  <p>The fixtures are <code>fixtures/veiled-guardian.glb</code> and <code>fixtures/veiled-guardian-tex4k.glb</code> in the <a href="https://github.com/glbforge/glbforge">GLBForge repository</a> (Git LFS).</p>
+  <p>Related: <a href="/guides/shrink-ai-generated-3d-model/">reduce the size of an AI-generated model</a>, <a href="/guides/lint-gltf-in-ci/">lint GLB files in CI</a>, <a href="/guides/">all guides</a>.</p>
+  <footer><span>Open source, MIT.</span><a href="https://github.com/glbforge/glbforge">Star or file an issue on GitHub</a><a href="https://www.npmjs.com/package/glbforge">npm</a><a href="/llms.txt">llms.txt</a></footer>
+</div></body>
+</html>
