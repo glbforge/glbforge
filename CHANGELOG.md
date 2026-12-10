@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
+
+What moves for an existing user: every optimized file is smaller and its
+bytes differ from 0.9.0's (same decoder, same measured fidelity), so a pinned
+`sha256` of an earlier output will not match. `triposr` is no longer a model
+you can ask for. `@glbforge/meshy` talks to Meshy's API v2, which changes a
+few parameters and types (listed under Changed). Budget profiles and rule
+packs are unchanged.
 
 ### Removed
 
