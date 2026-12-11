@@ -21,6 +21,16 @@
 - `glbforge init` ends with one line asking for a star, when it changed
   something and is not in `--json` or `--dry-run`.
 
+### Changed
+
+- **The hosted worker (`r7`) makes no Meshy v1 request.** For its first days
+  on Meshy API v2 (`r6`, in 0.10.0) the worker retried a 404 from
+  `/openapi/v2/tasks/{id}` on the v1 route, so a generation in flight across
+  that deploy still resolved. Meshy keeps a finished task for 3 days, so no
+  v1-created task is left for either route to return, and the retry is gone.
+  A task Meshy no longer has answers as before: 502
+  `status check failed (HTTP 404)`, no refund, not reported as failed.
+
 ## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
 
 What moves for an existing user: every optimized file is smaller and its

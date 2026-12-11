@@ -223,34 +223,12 @@ const MESHY = 'https://api.meshy.ai';
 // table use, and it takes `enable_pbr` (`meshy-n1` answers 400 to that).
 const MESHY_TEXTURE_MODEL = 'meshy-7';
 
-/**
- * The slice of a Meshy task this worker reads. v2 moved results under
- * `output`; a v1 read has `model_urls` at the top level. `status`, `progress`
- * and `task_error.message` are in the same place on both.
- */
+/** The slice of a Meshy v2 task this worker reads; results live under `output`. */
 interface MeshyTask {
   status?: string;
   progress?: number;
   task_error?: { message?: string } | null;
   output?: { model_urls?: { glb?: string } | null } | null;
-  model_urls?: { glb?: string } | null;
-}
-const meshyGlbUrl = (task: MeshyTask): string | undefined =>
-  task.output?.model_urls?.glb ?? task.model_urls?.glb ?? undefined;
-
-/**
- * Read one task. v2 has a single read route for every task type, and Meshy
- * documents that it serves ids created on v1 — which is every row written
- * before rev r6. That claim was checked against the docs, not a live key, so
- * a 404 there is retried once on the v1 route those rows were created under.
- * Meshy keeps a finished task for 3 days: the retry has nothing left to find
- * a few days after r6 deploys, and must go before v1 does.
- */
-async function meshyTask(env: Env, taskId: string): Promise<Response> {
-  const res = await meshy(env, 'GET', `/openapi/v2/tasks/${taskId}`);
-  if (res.status !== 404) return res;
-  const v1 = await meshy(env, 'GET', `/openapi/v1/image-to-3d/${taskId}`);
-  return v1.ok ? v1 : res;
 }
 async function meshy(env: Env, method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(MESHY + path, {
@@ -350,7 +328,7 @@ export default {
       // ---- auth (provider-aware: github | google) ----
       if (path === '/api/auth/providers') {
         return json({
-          rev: 'r6', // bump on worker changes to verify what's deployed
+          rev: 'r7', // bump on worker changes to verify what's deployed
           github: !!env.GITHUB_CLIENT_ID,
           google: !!env.GOOGLE_CLIENT_ID,
           generators: {
@@ -610,7 +588,8 @@ export default {
           return new Response(glb.body, { headers: { 'content-type': 'model/gltf-binary' } });
         }
 
-        const taskRes = await meshyTask(env, taskId);
+        // One read route for every task type, whichever API version created the id.
+        const taskRes = await meshy(env, 'GET', `/openapi/v2/tasks/${taskId}`);
         const task = (await taskRes.json().catch(() => null)) as MeshyTask | null;
         if (!taskRes.ok || !task?.status) {
           return json({ error: `status check failed (HTTP ${taskRes.status})` }, 502);
@@ -622,7 +601,7 @@ export default {
             error: task.task_error?.message ?? null,
           });
         }
-        const glbUrl = meshyGlbUrl(task);
+        const glbUrl = task.output?.model_urls?.glb;
         if (task.status !== 'SUCCEEDED' || !glbUrl) {
           return json({ error: `task is ${task.status}` }, 409);
         }
