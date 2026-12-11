@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Added
+
+- **Guides on glbforge.dev.** Four pages under `/guides/`, each answering one
+  question people ask before they know the tool exists, with commands that
+  were run and output that was copied: GLB to USDZ without a Mac, shrinking
+  an AI-generated model (a worked example, 89.4 MB to 2.4 MB at 96.9% SSIM),
+  linting GLB files in CI, and gltfpack vs glTF Transform vs GLBForge on one
+  file. The comparison is measured and says what it found: at the same
+  triangle count the three outputs score the same and GLBForge's file is 19
+  to 39% larger (it generates missing normals and keeps normal maps at a
+  higher quality); what differs is that only GLBForge takes its numbers from
+  a budget and measures the result. The pages are generated from
+  `docs/guides/*.md` by `pnpm docs:sync`, and `pnpm docs:check` fails when a
+  page, the index or the sitemap is out of step. `scripts/markdown.mjs`
+  renders fenced code blocks for them.
+- **`glama.json`** names the maintainer for the Glama MCP directory.
+- `glbforge init` ends with one line asking for a star, when it changed
+  something and is not in `--json` or `--dry-run`.
+
+### Changed
+
+- **The hosted worker (`r7`) makes no Meshy v1 request.** For its first days
+  on Meshy API v2 (`r6`, in 0.10.0) the worker retried a 404 from
+  `/openapi/v2/tasks/{id}` on the v1 route, so a generation in flight across
+  that deploy still resolved. Meshy keeps a finished task for 3 days, so no
+  v1-created task is left for either route to return, and the retry is gone.
+  A task Meshy no longer has answers as before: 502
+  `status check failed (HTTP 404)`, no refund, not reported as failed.
+
+## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
+
+What moves for an existing user: every optimized file is smaller and its
+bytes differ from 0.9.0's (same decoder, same measured fidelity), so a pinned
+`sha256` of an earlier output will not match. `triposr` is no longer a model
+you can ask for. `@glbforge/meshy` talks to Meshy's API v2, which changes a
+few parameters and types (listed under Changed). Budget profiles and rule
+packs are unchanged.
+
 ### Removed
 
 - **TripoSR is gone from every surface that offered it.** fal.ai stopped
@@ -55,14 +93,12 @@
   generations" and when imported. Every one used to be called `meshy-…`.
 
 - **Meshy generation moves to Meshy API v2.** Meshy has announced that every
-  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r7`)
+  v1 endpoint stops working on March 15, 2027. The hosted worker (now `r6`)
   and `@glbforge/meshy` create image-to-3D, remesh and retexture tasks under
   `/openapi/v2/`, read the balance from `/openapi/v2/balance`, and read every
   task through v2's single route, `/openapi/v2/tasks/{id}`. Meshy documents
-  that route as serving ids created on v1. For its first days on v2 the
-  worker also retried a 404 on the v1 route, so a generation in flight across
-  the deploy still resolved; `r7` drops that retry, and with it the last v1
-  call.
+  that route as serving ids created on v1; the worker also retries a 404 on
+  the v1 route, so a generation in flight across the deploy still resolves.
   Refunds are unchanged: a `FAILED` or `CANCELED` task is paid back once.
   What differs for a caller of `@glbforge/meshy`:
   - v2 will not texture without a named texture model. The client and the

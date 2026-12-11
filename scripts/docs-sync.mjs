@@ -45,7 +45,7 @@
  *
  * Exit 0 in step, 1 drift, 2 the check itself could not run.
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -152,7 +152,65 @@ async function generated(core) {
     if (FIX) { await writeFile(at(pagePath), page, 'utf8'); written.push(pagePath); }
     else gate(pagePath, 'the published budgets page is not what docs/BUDGETS.md renders to — run `pnpm docs:sync`');
   }
+  await guides();
   return { budgets: wanted };
+}
+
+/**
+ * The guides: docs/guides/<slug>.md -> site/guides/<slug>/index.html, plus
+ * the index page that lists them. Same contract as the budgets page — the
+ * Markdown is the source, the HTML is generated, --check fails on a
+ * difference — and one more gate: a guide that is not in the sitemap is a
+ * page no crawler is told about.
+ */
+async function guides() {
+  const { guides: list } = JSON.parse(await read('docs/guides/guides.json'));
+  const template = await read('scripts/templates/guide.html');
+  if (!template.includes('<!--CONTENT-->')) {
+    console.error('scripts/templates/guide.html lost its <!--CONTENT--> marker');
+    process.exit(2);
+  }
+  const attr = (text) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fill = (meta, content) => template
+    .replaceAll('<!--TITLE-->', attr(meta.title))
+    .replaceAll('<!--DESCRIPTION-->', attr(meta.description))
+    .replaceAll('<!--PATH-->', meta.path)
+    .replace('  <!--CONTENT-->', `  ${content}`);
+  const emit = async (pagePath, page, source) => {
+    const committed = await read(pagePath).catch(() => null);
+    if (page === committed) return;
+    if (FIX) {
+      await mkdir(dirname(at(pagePath)), { recursive: true });
+      await writeFile(at(pagePath), page, 'utf8');
+      written.push(pagePath);
+    } else gate(pagePath, `is not what ${source} renders to — run \`pnpm docs:sync\``);
+  };
+
+  const sitemap = await read('site/sitemap.xml');
+  const listed = (path) => sitemap.includes(`<loc>https://glbforge.dev${path}</loc>`);
+  for (const g of list) {
+    const source = `docs/guides/${g.slug}.md`;
+    const markdown = await read(source);
+    const h1 = /^#\s+(.*)$/m.exec(markdown)?.[1]?.trim();
+    if (h1 !== g.title) gate(source, `its heading is "${h1}", guides.json says "${g.title}" — the page title and the heading must agree`);
+    const path = `/guides/${g.slug}/`;
+    await emit(`site/guides/${g.slug}/index.html`, fill({ ...g, path }, render(markdown)), source);
+    if (!listed(path)) gate('site/sitemap.xml', `does not list ${path}`);
+  }
+
+  const index = [
+    '# Guides',
+    '',
+    'Short answers to the questions people ask before they know which tool to use. Every command on these pages was run and its output copied, not recalled.',
+    '',
+    ...list.map((g) => `- [${g.title}](/guides/${g.slug}/): ${g.description}`),
+  ].join('\n');
+  await emit('site/guides/index.html', fill({
+    title: 'Guides: optimizing, checking and exporting glTF / GLB',
+    description: 'How to shrink an AI-generated 3D model for the web, convert GLB to USDZ without a Mac, lint GLB files in CI, and how GLBForge compares with gltfpack and glTF Transform.',
+    path: '/guides/',
+  }, render(index)), 'docs/guides/guides.json');
+  if (!listed('/guides/')) gate('site/sitemap.xml', 'does not list /guides/');
 }
 
 // ---------------------------------------------------------------- facts

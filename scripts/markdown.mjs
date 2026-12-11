@@ -16,7 +16,10 @@
  *
  * Supported: ATX headings (1-3), paragraphs, `-` and `1.` lists whose items
  * may contain further blocks (indent two spaces), pipe tables with a
- * delimiter row, and inline `code`, **strong**, *em*, [text](url), bare URLs.
+ * delimiter row, fenced code blocks (three backticks, the info string is
+ * ignored, the body is literal), and inline `code`, **strong**, *em*,
+ * [text](url), bare URLs. Fences were added for the guides, which exist to
+ * show commands and their output.
  */
 
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -44,7 +47,7 @@ export function inline(text) {
 }
 
 const LIST_ITEM = /^(-|\d+\.)\s+(.*)$/;
-const BLOCK_START = /^(#{1,3}\s|\||-\s|\d+\.\s)/;
+const BLOCK_START = /^(#{1,3}\s|\||-\s|\d+\.\s|```)/;
 
 /** Lines of one block-level region -> HTML. `at` is the source line number of lines[0], for errors. */
 export function blocks(lines, at = 1) {
@@ -97,6 +100,17 @@ export function blocks(lines, at = 1) {
         items.push(listItem(own, startLine));
       }
       html.push(`<${tag}>${items.join('')}</${tag}>`);
+      continue;
+    }
+
+    if (line.startsWith('```')) {
+      const start = lineNo();
+      const body = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith('```')) body.push(lines[i++]);
+      if (i >= lines.length) throw new Error(`code fence opened at line ${start} is never closed`);
+      i++;
+      html.push(`<pre><code>${escapeHtml(body.join('\n'))}</code></pre>`);
       continue;
     }
 

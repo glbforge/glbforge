@@ -2,6 +2,12 @@
 
 **glbforge.dev** · raw AI mesh in, shipped asset out
 
+Guides: [GLB to USDZ without a Mac](https://glbforge.dev/guides/glb-to-usdz/) ·
+[shrink an AI-generated model](https://glbforge.dev/guides/shrink-ai-generated-3d-model/) ·
+[lint GLB files in CI](https://glbforge.dev/guides/lint-gltf-in-ci/) ·
+[gltfpack vs glTF Transform vs GLBForge, measured](https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/).
+If GLBForge saved you a step, a star on this repository helps the next person find it.
+
 The deterministic layer after 3D generation, built for agents and CI. Two
 jobs: **the agent's eyes while a mesh is being edited** (`inspect` reads it
 semantically in tens of milliseconds, `diff` says what the last edit broke),
@@ -221,6 +227,15 @@ before a plan is made; every written file reports its `sha256`; read-only
 tools carry `readOnlyHint` so clients can auto-approve them. Generation tools are deliberately split into
 create/status/download — tasks take minutes, and agents poll at their own
 pace instead of holding a tool call open.
+
+### Try it on Glama
+
+[![glbforge/glbforge MCP server](https://glama.ai/mcp/servers/glbforge/glbforge/badges/score.svg)](https://glama.ai/mcp/servers/glbforge/glbforge)
+
+The [Glama listing](https://glama.ai/mcp/servers/glbforge/glbforge) shows the
+server's tools and its quality score, and lets you call them from the browser
+with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing
+anything.
 
 ## Animated assets
 
