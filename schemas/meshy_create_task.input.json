@@ -24,7 +24,7 @@
     },
     "refine_from": {
       "type": "string",
-      "description": "text-to-3d: preview task id to refine (texture stage)"
+      "description": "No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. Use kind \"retexture\" with input_task_id instead"
     },
     "input_task_id": {
       "type": "string",
@@ -41,7 +41,7 @@
     "should_texture": {
       "type": "boolean",
       "default": true,
-      "description": "image-to-3d: run the texture stage"
+      "description": "image-to-3d / text-to-3d: false returns the untextured mesh (cheaper)"
     },
     "enable_pbr": {
       "type": "boolean",

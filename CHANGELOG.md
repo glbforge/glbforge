@@ -114,9 +114,38 @@ packs are unchanged.
     `texture_image_url`, `uv_mode`); the v1 names are still accepted and
     translated. `RemeshParams` loses `resize_height` and `origin_at`, and
     `ImageTo3DParams` loses `symmetry_mode`: v2 answers 400 to all three.
-  - Not moved: `glbforge meshy text` and MCP `meshy_create_task` with
-    `kind: "text-to-3d"` still use the two-step `mode: preview | refine`
-    request, which Meshy retires on the same date.
+  - Text-to-3D moved separately: see the next entry.
+
+- **Meshy text-to-3D is one request, not preview then refine.** Meshy stops
+  accepting `mode: "preview"` and `mode: "refine"` on March 15, 2027; the
+  replacement is one `POST /openapi/v2/text-to-3d` that returns the textured
+  model, or the bare mesh with `should_texture: false`. Meshy prices the one
+  call the same as a preview plus a refine, and a mesh-only call the same as a
+  preview. Written from Meshy's documentation and exercised against mocked
+  responses only: no generation has been run against the live API yet.
+  - `glbforge meshy text "<prompt>"` starts one task instead of two and prints
+    one task id. `--no-texture` makes the bare mesh; `--no-refine` still works
+    as its deprecated alias. `--art-style` and `--seed` are accepted, warn on
+    stderr, and are no longer sent: v2 has no art styles and its text-to-3D
+    takes no seed, Meshy already ignored both on a request with `mode`, and a
+    one-call request answers 400 to a parameter it does not define. Put the
+    style in the prompt.
+  - MCP `meshy_create_task` with `kind: "text-to-3d"` now returns a
+    **textured** model by default (it used to start the untextured preview),
+    so the same call costs what preview plus refine did. `should_texture` and
+    `enable_pbr` now apply to it; `should_texture: false` is the old
+    preview. `refine_from` is refused with an error that names the
+    replacement, before anything is sent or spent: a text-to-3D task cannot
+    be refined, so texture a finished mesh with `kind: "retexture"` and
+    `input_task_id`. The tool count is unchanged.
+  - `@glbforge/meshy` gains `createTextTo3D(params)` and `TextTo3DParams`
+    (`prompt`, `should_texture`, `texture_model`, `texture_prompt`,
+    `texture_image_url`, `enable_pbr`, `ai_model`, `should_remesh`,
+    `topology`, `target_polycount`, `pose_mode`, `target_formats`). It sends
+    `texture_model: "meshy-7"` when texturing unless you name one, like
+    `createImageTo3D`. `createTextTo3DPreview` and `createTextTo3DRefine`
+    still exist and still send `mode`; they are marked `@deprecated` and stop
+    working when Meshy retires `mode`.
 
 - **The hosted API answers 502, not 500, when a provider will not take a
   generation**, and the message says the credits were not charged (they were

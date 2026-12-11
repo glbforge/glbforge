@@ -41,7 +41,7 @@ export interface MeshyTaskError {
  */
 export interface MeshyTask {
   id: string;
-  /** v2 task type, e.g. `image-to-3d`, `text-to-3d-preview`, `remesh`. */
+  /** v2 task type, e.g. `image-to-3d`, `text-to-3d` (one call), `remesh`. */
   type?: string;
   status: TaskStatus;
   /** 0-100 */
@@ -61,16 +61,56 @@ export interface MeshyTask {
   expires_at?: number | null;
 }
 
+/**
+ * Text to 3D in one call: a textured model, or the bare mesh with
+ * `should_texture: false`. A one-call request answers 400 to any parameter
+ * Text to 3D does not define, which includes the ones the two-step request
+ * tolerated and ignored: `art_style`, `symmetry_mode`, `negative_prompt`,
+ * and `seed` (not a v2 Text to 3D parameter at all).
+ */
+export interface TextTo3DParams {
+  /** Up to 800 characters; longer text is a 400. */
+  prompt: string;
+  /** Geometry model. Defaults to Meshy's `latest`. */
+  ai_model?: string;
+  /** Default true. `false` returns the mesh only, at the price of the old preview. */
+  should_texture?: boolean;
+  /** Required by v2 when texturing; the client sends `meshy-7` if you leave it out. */
+  texture_model?: TextureModel;
+  /** Guides the texture. Send this or `texture_image_url`, not both (400). */
+  texture_prompt?: string;
+  texture_image_url?: string;
+  enable_pbr?: boolean;
+  /** Meshy's default is false (true on `meshy-6-lite`); a standard model that is not remeshed ignores `topology`. */
+  should_remesh?: boolean;
+  topology?: 'quad' | 'triangle';
+  target_polycount?: number;
+  pose_mode?: 'a-pose' | 't-pose';
+  /** Text to 3D still makes glb, obj, fbx, stl and usdz when this is left out. */
+  target_formats?: TargetFormat[];
+}
+
+/**
+ * @deprecated Meshy stops accepting `mode: "preview"` on 2027-03-15. Use
+ * {@link TextTo3DParams} with `should_texture: false`.
+ */
 export interface TextTo3DPreviewParams {
   prompt: string;
+  /** Meshy ignores this on a request with `mode`, and v2 has no art styles. */
   art_style?: 'realistic' | 'sculpture';
-  /** Reproducibility — pass a fixed seed for deterministic re-runs. */
+  /** Not a v2 Text to 3D parameter: ignored on a request with `mode`. */
   seed?: number;
   topology?: 'quad' | 'triangle';
   target_polycount?: number;
+  /** Meshy ignores this on a request with `mode`. */
   symmetry_mode?: 'off' | 'auto' | 'on';
 }
 
+/**
+ * @deprecated Meshy stops accepting `mode: "refine"` on 2027-03-15, and a
+ * one-call task cannot be refined. Use {@link TextTo3DParams}, or
+ * `createRetexture` with the mesh task's id to texture an existing mesh.
+ */
 export interface TextTo3DRefineParams {
   preview_task_id: string;
   enable_pbr?: boolean;
