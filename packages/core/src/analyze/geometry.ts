@@ -1,5 +1,6 @@
-import { Document, Mesh, Node, Primitive, getBounds } from '@gltf-transform/core';
+import { Document, Material, Mesh, Node, Primitive, getBounds } from '@gltf-transform/core';
 import type { GeometryStats, PrimitiveStats, TopologyStats } from '../types.js';
+import { materialDisplayName } from './materials.js';
 import { sortPairs } from '../inspect/topology.js';
 
 /**
@@ -230,6 +231,12 @@ export function analyzeGeometry(
   const root = doc.getRoot();
   const meshes = root.listMeshes();
 
+  // A primitive is tied to its material by position in the document's
+  // material list, the same order analyzeMaterials reports. The name cannot
+  // carry that: it is optional, reads as '' when absent, and need not be
+  // unique, so "unnamed" was indistinguishable from "none".
+  const materialIndex = new Map<Material, number>(root.listMaterials().map((m, i) => [m, i]));
+
   const primitives: PrimitiveStats[] = [];
   const allPrims: Primitive[] = [];
   let triangles = 0;
@@ -248,6 +255,7 @@ export function analyzeGeometry(
         (indices ? indices.getCount() : vertexCount) / 3,
       );
       const attributes = prim.listSemantics();
+      const material = prim.getMaterial();
 
       if (!attributes.includes('NORMAL')) primsMissingNormals++;
       if (!attributes.some((a) => a.startsWith('TEXCOORD'))) primsMissingUVs++;
@@ -261,7 +269,8 @@ export function analyzeGeometry(
         vertices: vertexCount,
         indexed: !!indices,
         attributes,
-        materialName: prim.getMaterial()?.getName() ?? null,
+        materialIndex: material ? materialIndex.get(material) ?? null : null,
+        materialName: material ? materialDisplayName(material) : null,
       });
     }
   }

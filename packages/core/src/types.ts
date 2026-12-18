@@ -77,6 +77,18 @@ export interface PrimitiveStats {
   vertices: number;
   indexed: boolean;
   attributes: string[];
+  /**
+   * Which entry of `AnalysisResult.materials` this primitive is bound to;
+   * null when it has no material. This is the link, not the name: glTF does
+   * not require a material name, AI exporters routinely omit it, and two
+   * materials may share one.
+   */
+  materialIndex: number | null;
+  /**
+   * For display: the bound material's name exactly as `materials` lists it
+   * ("(unnamed)" when the file gives it none), or null when the primitive has
+   * no material. Never test this to decide whether a material is bound.
+   */
   materialName: string | null;
 }
 

@@ -79,6 +79,15 @@ function estimateVram(width: number | null, height: number | null, mimeType: str
   return Math.round(width * height * bytesPerPixel * 1.33);
 }
 
+/**
+ * The name a material is reported under. glTF does not require one, and
+ * gltf-transform reads an absent name as `''`; a primitive record repeats this
+ * string, so the two lists read the same.
+ */
+export function materialDisplayName(mat: Material): string {
+  return mat.getName() || '(unnamed)';
+}
+
 export function analyzeMaterials(doc: Document): {
   materials: MaterialStats[];
   duplicateMaterialGroups: string[][];
@@ -98,7 +107,7 @@ export function analyzeMaterials(doc: Document): {
   const fingerprints = new Map<string, string[]>();
 
   for (const mat of materials) {
-    const name = mat.getName() || '(unnamed)';
+    const name = materialDisplayName(mat);
     const slots: string[] = [];
     for (const [slot, get] of TEXTURE_SLOTS) {
       const tex = get(mat);

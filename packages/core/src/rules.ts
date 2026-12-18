@@ -1,5 +1,5 @@
 import { undecodableTexture } from './analyze/materials.js';
-import type { AnalysisResult, Finding } from './types.js';
+import type { AnalysisResult, Finding, PrimitiveStats } from './types.js';
 
 type Rule = (r: AnalysisResult) => Finding | Finding[] | null;
 
@@ -172,17 +172,21 @@ const RULES: Record<string, Rule> = {
   'geo/missing-uvs': (r) => {
     const missing = r.geometry.primitives.filter((p) => !p.attributes.some((a) => a.startsWith('TEXCOORD')));
     if (missing.length === 0) return null;
+    // Each primitive is judged by ITS material, found by index. A lookup by
+    // name read an unnamed material as no material at all, and gave two
+    // materials sharing a name the texture slots of whichever came first.
+    const materialOf = (p: PrimitiveStats) => (p.materialIndex === null ? undefined : r.materials[p.materialIndex]);
     // true = its material samples a texture, false = flat material, null = no material.
-    const samplesTexture = (name: string | null) => {
-      const mat = name === null ? undefined : r.materials.find((m) => m.name === name);
+    const samplesTexture = (p: PrimitiveStats) => {
+      const mat = materialOf(p);
       return mat ? mat.textureSlots.length > 0 : null;
     };
-    const broken = missing.filter((p) => samplesTexture(p.materialName) === true);
-    const bare = missing.filter((p) => samplesTexture(p.materialName) === null);
-    const flat = missing.filter((p) => samplesTexture(p.materialName) === false);
+    const broken = missing.filter((p) => samplesTexture(p) === true);
+    const bare = missing.filter((p) => samplesTexture(p) === null);
+    const flat = missing.filter((p) => samplesTexture(p) === false);
     const out: Finding[] = [];
     if (broken.length) {
-      const slots = [...new Set(broken.flatMap((p) => r.materials.find((m) => m.name === p.materialName)?.textureSlots ?? []))];
+      const slots = [...new Set(broken.flatMap((p) => materialOf(p)?.textureSlots ?? []))];
       out.push({
         ruleId: 'geo/missing-uvs',
         severity: 'error',
@@ -225,7 +229,8 @@ const RULES: Record<string, Rule> = {
   },
 
   'mat/no-material': (r) => {
-    const bare = r.geometry.primitives.filter((p) => !p.materialName).length;
+    // "No material" is the absent binding. An unnamed material is a material.
+    const bare = r.geometry.primitives.filter((p) => p.materialIndex === null).length;
     if (bare === 0) return null;
     return {
       ruleId: 'mat/no-material',

@@ -29,7 +29,7 @@ const CAP = 40;
  * match is dropped on load instead. Losing a cached asset costs one re-drop;
  * the alternative cost the whole app.
  */
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
