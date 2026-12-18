@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Convert GLB to USDZ for iOS AR Quick Look, without a Mac — GLBForge</title>
+  <meta name="description" content="One command turns a GLB or glTF into a USDZ that opens in AR Quick Look. Pure Node: no Xcode, no Reality Converter, no USD toolchain, so it runs on Linux and in CI. With measured file sizes and what does not carry over." />
+  <link rel="canonical" href="https://glbforge.dev/guides/glb-to-usdz/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="GLBForge" />
+  <meta property="og:title" content="Convert GLB to USDZ for iOS AR Quick Look, without a Mac" />
+  <meta property="og:description" content="One command turns a GLB or glTF into a USDZ that opens in AR Quick Look. Pure Node: no Xcode, no Reality Converter, no USD toolchain, so it runs on Linux and in CI. With measured file sizes and what does not carry over." />
+  <meta property="og:url" content="https://glbforge.dev/guides/glb-to-usdz/" />
+  <meta property="og:image" content="https://glbforge.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    h1 { font-size: 30px; line-height: 1.25; margin-bottom: 18px; }
+    h2 { font-size: 22px; margin: 34px 0 10px; } h3 { font-size: 17px; margin: 26px 0 8px; color: var(--accent); }
+    p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
+    code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+    pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--dim); font-weight: 600; }
+    footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+</head>
+<body><div class="wrap">
+  <p class="top"><a href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55,18.5 32,32 9,18.5" fill="#63b3ff"/><polygon points="55,18.5 55,45.5 32,59 32,32" fill="#7c5cff"/><polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/></svg> GLBForge</a><a href="/guides/">Guides</a><a href="/studio/">Studio</a><a href="/budgets/">Budgets</a><a href="https://github.com/glbforge/glbforge">GitHub</a></p>
+  <h1>Convert GLB to USDZ for iOS AR Quick Look, without a Mac</h1>
+  <pre><code>npx glbforge usdz model.glb</code></pre>
+  <p>That writes <code>model.usdz</code> next to the input. It opens in AR Quick Look on an iPhone or iPad.</p>
+  <p>The exporter is plain TypeScript. It does not call Xcode, Reality Converter, <code>usdzconvert</code> or a Python USD install, so the same command runs on Linux, in a container and in CI. It needs Node 20 or newer and nothing else.</p>
+  <h2>What it writes</h2>
+  <ul><li>A binary USD layer (<code>model.usdc</code>, crate version 0.8.0) with <code>UsdPreviewSurface</code> materials.</li><li>Textures as PNG or JPEG, because those are the formats AR Quick Look reads. WebP textures in an optimized GLB are re-encoded.</li><li>A store-only zip with every entry aligned to 64 bytes, which is what the USDZ specification requires and what generic zip tools get wrong.</li></ul>
+  <p>The output is deterministic: the same input and options give the same bytes.</p>
+  <h2>How large the file will be</h2>
+  <p>USDZ has no mesh compression and cannot carry WebP, so a USDZ is larger than the optimized GLB it came from. Two measured examples:</p>
+  <table><thead><tr><th>Optimized GLB</th><th>USDZ, default</th><th>USDZ with <code>--jpeg</code></th></tr></thead><tbody><tr><td>0.5 MB, one color map</td><td>5.7 MB</td><td>1.9 MB</td></tr><tr><td>2.4 MB, color + normal + roughness maps</td><td>14.9 MB</td><td>12.0 MB</td></tr></tbody></table>
+  <p>By default every texture is packed as lossless PNG. <code>--jpeg</code> packs opaque color maps as JPEG instead; normal and roughness maps stay PNG. When PNG color maps are a real share of the package, the command says so:</p>
+  <pre><code>  model.usdz (5.7MB)  1 mesh(es), 40,000 tris, 1 material(s), 1 texture(s)
+  textures are 4.3MB of the 5.7MB package (236KB in the GLB): 4.3MB is opaque color maps packed as lossless PNG. --jpeg packs those as JPEG instead.</code></pre>
+  <h2>Animation</h2>
+  <ul><li>A skinned model exports a <code>UsdSkel</code> skeleton with its first animation clip sampled at 30 fps. Morph targets become blend shapes.</li><li>A static model can be given a looping idle first, with no rig: <code>npx glbforge animate model.glb</code> writes <code>model.idle.glb</code>, and exporting that bakes the motion into the USDZ.</li><li>USD carries one timeline, so one clip is exported. When a file has several, the command says which one it used.</li></ul>
+  <h2>What does not carry over</h2>
+  <ul><li>KTX2 textures. The command stops and asks for the WebP or PNG variant.</li><li>Material features <code>UsdPreviewSurface</code> has no slot for. Each one is listed as a warning by name.</li></ul>
+  <h2>Put it on a page</h2>
+  <pre><code>&lt;model-viewer src="model.glb" ios-src="model.usdz" ar camera-controls&gt;&lt;/model-viewer&gt;</code></pre>
+  <p>Without a viewer library, a plain link works in Safari on iOS:</p>
+  <pre><code>&lt;a rel="ar" href="model.usdz"&gt;&lt;img src="poster.jpg" alt="View in AR"&gt;&lt;/a&gt;</code></pre>
+  <h2>Check the result</h2>
+  <p><code>npx glbforge inspect model.usdz</code> reads the USDZ back with a separate reader and reports its meshes, size in metres and up axis. In this project's CI the writer is also checked against Pixar's own USD reader.</p>
+  <h2>For an AI agent</h2>
+  <p>The same exporter is the <code>export_usdz</code> tool of the MCP server (<code>npx -y @glbforge/mcp</code>). It validates its own output and returns the file's SHA-256, the texture byte counts and a preview image.</p>
+  <p>Related: <a href="/guides/shrink-ai-generated-3d-model/">reduce the file size first</a>, <a href="/guides/">all guides</a>.</p>
+  <footer><span>Open source, MIT.</span><a href="https://github.com/glbforge/glbforge">Star or file an issue on GitHub</a><a href="https://www.npmjs.com/package/glbforge">npm</a><a href="/llms.txt">llms.txt</a></footer>
+</div></body>
+</html>

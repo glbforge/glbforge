@@ -70,7 +70,7 @@ curl -s localhost:4747/state
 curl -s -X POST localhost:4747/chat  -d '{"text":"how many triangles are you?"}'      # the brain answers (sdk) or queues (external)
 curl -s -X POST localhost:4747/event -d '{"text":"tests passed on main","source":"ci"}' # the character reacts
 curl -s -X POST localhost:4747/say   -d '{"text":"build is green","seconds":4}'
-curl -s -X POST localhost:4747/emote -d '{"gesture":"nod"}'             # hop | spin | nod | shake | wave
+curl -s -X POST localhost:4747/emote -d '{"gesture":"nod"}'             # hop | cheer | nod | perk | shake | slump | wave | beckon | spin | bow
 curl -s -X POST localhost:4747/play  -d '{"clip":"hop","loop":false}'   # a baked clip, once, then back to idle
 curl -s -X POST localhost:4747/move  -d '{"corner":"top-left"}'
 curl -s -X POST localhost:4747/load  -d '{"path":"/abs/other.glb"}'
@@ -97,9 +97,10 @@ line and a gesture and POSTs it to the window as a *body* reaction — no
 brain turn, no cost, and it exits 0 in under 3 s whether or not the
 companion is running, so it can never slow a session down. From then on
 every Claude Code session on the machine, in any terminal or the desktop
-app, shows up on the character: it hops and quotes the last line when a
-session finishes, waves and says "XUI needs you" when one is waiting on a
-permission, shakes on an API failure, nods when a session starts. Sessions
+app, shows up on the character: it cheers (a hop with a full turn) and quotes
+the last line when a session finishes, leans in and beckons with "XUI needs
+you" when one is waiting on a permission, flinches and slumps on an API
+failure, perks up when a session starts, bows when one closes. Sessions
 already running pick the hooks up after `/hooks` or a restart.
 
 `POST /event` is the same channel for anything else: `react: "body"` with a
@@ -142,9 +143,17 @@ A typical authoring loop: `glbforge` `animate` → `companion_load` →
   (`optimize --ktx2` / `.ktx2.glb`) decode too — the renderer registers a
   `KTX2Loader` pointed at the transcoder WASM `three` ships, served by this
   package's own local HTTP server.
-- Clips are optional. Without any, the model still gazes, hops and gestures
-  (procedural, on a wrapper group). With a clip named `idle`, it plays on a
-  loop; any other clip can be triggered once as a reaction.
+- Clips are optional. Without any, the model still gazes, hops and gestures:
+  the gestures are procedural, on a wrapper group that turns about the model's
+  base, with anticipation, squash and stretch and a spring that lets every
+  stop overshoot and settle. With a clip named `idle`, it plays on a loop; any
+  other clip can be triggered once as a reaction.
+- A model can bring its own reactions. A clip named for a gesture (`cheer`,
+  `beckon`, `slump`, `perk`, `bow`, `nod`, `hop`, `wave`, `shake`, `spin`) is
+  played in place of the procedural move, by `/emote`, by clicks and fidgets
+  and by hooks; a clip named for a hook kind (`done`, `attention`, `error`,
+  `info`, `bye`) is played for that kind. So a rigged character waves an arm
+  where a statue rocks as a block.
 - The framing is computed from the rest pose (height normalized to 1, base at
   the bottom), so a baked rise of a few percent stays in view.
 

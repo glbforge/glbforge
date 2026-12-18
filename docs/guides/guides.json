@@ -1,0 +1,29 @@
+{
+  "$comment": "The guides published under https://glbforge.dev/guides/. `pnpm docs:sync` renders docs/guides/<slug>.md into site/guides/<slug>/index.html and the index page; `pnpm docs:check` fails when a page, the index or the sitemap is out of step. Each guide answers one question from the visibility battery (docs/visibility/queries.json) with commands that were run and output that was copied, not recalled.",
+  "guides": [
+    {
+      "slug": "glb-to-usdz",
+      "title": "Convert GLB to USDZ for iOS AR Quick Look, without a Mac",
+      "description": "One command turns a GLB or glTF into a USDZ that opens in AR Quick Look. Pure Node: no Xcode, no Reality Converter, no USD toolchain, so it runs on Linux and in CI. With measured file sizes and what does not carry over.",
+      "query": "glb-to-usdz"
+    },
+    {
+      "slug": "shrink-ai-generated-3d-model",
+      "title": "Reduce the file size of an AI-generated 3D model for the web",
+      "description": "A Meshy, TRELLIS or Hunyuan3D export is tens of megabytes and millions of triangles. Three commands take it to a web budget and measure what changed: a worked example from 89.4 MB to 2.4 MB at 96.9% SSIM.",
+      "query": "shrink-ai-generated-3d"
+    },
+    {
+      "slug": "lint-gltf-in-ci",
+      "title": "Lint and validate glTF / GLB files in CI",
+      "description": "Fail a pull request when a 3D asset is over budget: a command that exits non-zero with named rules and fixes, a directory audit, JSON output, and a GitHub Action that comments a report card.",
+      "query": "gltf-linter-ci"
+    },
+    {
+      "slug": "gltfpack-vs-gltf-transform-vs-glbforge",
+      "title": "gltfpack vs glTF Transform vs GLBForge: same file, measured",
+      "description": "One AI-generated model, three optimizers, every output measured for size, triangle count and visual fidelity (SSIM). GLBForge is not the smallest at matched settings; this page shows the numbers and what actually differs.",
+      "query": "gltfpack-alternative"
+    }
+  ]
+}

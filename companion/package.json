@@ -1,6 +1,6 @@
 {
   "name": "@glbforge/companion",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "A GLB that lives on your desktop and talks: transparent always-on-top window, plays the asset's clips, a Claude agent brain on your Claude Code login, and an HTTP + MCP surface so any agent can drive it or be it.",
   "private": false,
   "type": "module",

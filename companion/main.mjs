@@ -12,7 +12,7 @@
  *   GET  /events?since=<n>             the event log (clicks, drags, messages, replies, tool calls)
  *   POST /load     {path}              load another .glb
  *   POST /play     {clip, loop}        a baked clip by name; loop=false: once, then back to idle
- *   POST /emote    {gesture}           hop | spin | nod | shake | wave — procedural, any GLB
+ *   POST /emote    {gesture}           hop | cheer | nod | perk | shake | slump | wave | beckon | spin | bow — procedural, any GLB
  *   POST /say      {text, seconds}     speech bubble
  *   POST /move     {x, y} | {corner}   move the window
  *   POST /snapshot {out?}              PNG of the window, file or base64
@@ -171,8 +171,7 @@ const body = {
   async emote({ gesture, seconds }) {
     const r = await ask('emote', { gesture, seconds });
     pushEvent('emote', { gesture });
-    const baked = state.clips.find((c) => c.name.toLowerCase() === String(gesture).toLowerCase());
-    return { ...r, notes: baked ? [`this model also has a baked "${baked.name}" clip (${baked.duration}s): play(clip="${baked.name}", loop=false) uses the authored motion instead of the procedural one`] : [] };
+    return { ...r, notes: r.clip ? [`played the model's own "${r.clip}" clip (${r.seconds}s) in place of the procedural gesture`] : [] };
   },
   async play({ clip, loop = true, speed = 1 }) {
     const r = await ask('play', { clip, loop, speed });
@@ -220,7 +219,7 @@ async function chat(text, source) {
   await ask('thinking', { on: true, hint: 'waiting for a brain to answer (external mode)' }).catch(() => {});
   return { queued: true, id: item.id, mode: 'external', hint: 'an external brain must call /listen then /reply; nothing answers until it does' };
 }
-const REACTIONS = { done: 'hop', attention: 'wave', error: 'shake', info: 'nod', bye: 'wave' };
+const REACTIONS = { done: 'cheer', attention: 'beckon', error: 'slump', info: 'perk', bye: 'bow' };
 async function nudge(text, source, { react = 'brain', kind = 'info', gesture, seconds, meta = {} } = {}) {
   text = String(text ?? '').trim();
   if (!text) throw new Error('text required');
@@ -229,8 +228,10 @@ async function nudge(text, source, { react = 'brain', kind = 'info', gesture, se
     const item = pushEvent('hook', { text, source, kind, ...meta });
     const g = gesture ?? REACTIONS[kind] ?? 'nod';
     const say = await body.say({ text, seconds: seconds ?? Math.min(10, 3 + text.length / 14) });
-    await body.emote({ gesture: g });
-    return { id: item.id, mode: 'body', kind, gesture: g, shown: say.shown, seconds: say.seconds };
+    // A model that brings its own clip for this reaction (named for the kind here, or for the gesture: emote sees to that) plays it; any other GLB gets the procedural move.
+    const own = state.clips.find((c) => c.name.toLowerCase() === kind);
+    const moved = own ? await body.play({ clip: own.name, loop: false }) : await body.emote({ gesture: g });
+    return { id: item.id, mode: 'body', kind, gesture: g, clip: own?.name ?? moved.clip ?? null, shown: say.shown, seconds: say.seconds };
   }
   const item = pushEvent('event', { text, source, ...meta });
   if (brain?.available) return runBrain(`[event from ${source || 'system'}] ${text}\n\nReact briefly as the character: a short bubble and, if it fits, a gesture.`, item);

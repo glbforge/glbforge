@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lint and validate glTF / GLB files in CI — GLBForge</title>
+  <meta name="description" content="Fail a pull request when a 3D asset is over budget: a command that exits non-zero with named rules and fixes, a directory audit, JSON output, and a GitHub Action that comments a report card." />
+  <link rel="canonical" href="https://glbforge.dev/guides/lint-gltf-in-ci/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="GLBForge" />
+  <meta property="og:title" content="Lint and validate glTF / GLB files in CI" />
+  <meta property="og:description" content="Fail a pull request when a 3D asset is over budget: a command that exits non-zero with named rules and fixes, a directory audit, JSON output, and a GitHub Action that comments a report card." />
+  <meta property="og:url" content="https://glbforge.dev/guides/lint-gltf-in-ci/" />
+  <meta property="og:image" content="https://glbforge.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    h1 { font-size: 30px; line-height: 1.25; margin-bottom: 18px; }
+    h2 { font-size: 22px; margin: 34px 0 10px; } h3 { font-size: 17px; margin: 26px 0 8px; color: var(--accent); }
+    p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
+    code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+    pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--dim); font-weight: 600; }
+    footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+</head>
+<body><div class="wrap">
+  <p class="top"><a href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55,18.5 32,32 9,18.5" fill="#63b3ff"/><polygon points="55,18.5 55,45.5 32,59 32,32" fill="#7c5cff"/><polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/></svg> GLBForge</a><a href="/guides/">Guides</a><a href="/studio/">Studio</a><a href="/budgets/">Budgets</a><a href="https://github.com/glbforge/glbforge">GitHub</a></p>
+  <h1>Lint and validate glTF / GLB files in CI</h1>
+  <p>A 3D asset can break a page the same way an oversized image can, and nothing in a normal CI run notices. This is a check that fails the build when a GLB is over a stated budget, and says which rule it broke and how to fix it.</p>
+  <h2>One file</h2>
+  <pre><code>npx glbforge analyze model.glb --profile mobile-hero</code></pre>
+  <p>The command exits 0 when the asset is within the budget and 1 when it is not. On an 89.4 MB generator export:</p>
+  <pre><code>  Score 20/100   Profile mobile-hero@3   ✗ over budget
+    triangles      1,993,468  ✗ &gt; 150,000
+    textures       3 (17.5MB)  ✗ &gt; 4.0MB
+    file size      89.4MB  ✗ &gt; 6.0MB
+  Findings (7)
+   ERROR  perf/triangle-budget
+     1,993,468 triangles exceeds the mobile-hero budget of 150,000 (13.3x over).
+     → Simplify to ~150,000 triangles (glbforge optimize applies meshopt simplification), or switch to a profile with more headroom.
+   ERROR  tex/oversized
+     Texture "base_color" is 4096x4096 (8.8MB); profile cap is 2048px. Used by: material/baseColor.
+     → Resize to 2048px and re-encode (WebP/KTX2). Detail loss is rarely visible at hero-asset screen sizes.</code></pre>
+  <p>Add <code>--json</code> for a machine-readable report with the same findings.</p>
+  <h2>A whole directory</h2>
+  <pre><code>npx glbforge audit public/models --recursive</code></pre>
+  <p>It analyzes every GLB under the directory and exits non-zero when any of them fails. Files this tool wrote itself (<code>*.web.glb</code>, <code>*.forge.glb</code>, <code>*.gen.glb</code>) are skipped. As a package script:</p>
+  <pre><code>"scripts": { "glb:check": "glbforge audit public/models --recursive" }</code></pre>
+  <h2>Rules and budgets you can pin</h2>
+  <ul><li>Rule ids such as <code>perf/triangle-budget</code> and <code>tex/oversized</code> are a public, stable interface. The full list is in <a href="https://github.com/glbforge/glbforge/blob/main/docs/error-codes.md">error-codes.md</a>.</li><li>Budgets are named profiles: <code>mobile-hero</code>, <code>desktop-hero</code>, <code>product-configurator</code>. Each cap has a published reason: <a href="/budgets/">budget profiles</a>.</li><li>Profiles are versioned and a published version never changes. <code>--profile mobile-hero@3</code> keeps a pipeline on exactly today's caps; the bare name follows the latest.</li></ul>
+  <h2>Structure, not just weight</h2>
+  <p><code>analyze</code> is about performance budgets. For the mesh itself (open edges, non-manifold geometry, separate shells, scale, up axis, origin) there is a second read:</p>
+  <pre><code>npx glbforge inspect model.glb</code></pre>
+  <p>It reports each finding with a rule id, whether it was measured or inferred, and a suggested fix. It also reads <code>.gltf</code>, <code>.usdz</code>, <code>.usda</code> and <code>.usdc</code>.</p>
+  <h2>GitHub Action</h2>
+  <pre><code># .github/workflows/assets.yml
+on: pull_request
+permissions: { contents: write, pull-requests: write }
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0, lfs: true }
+      - uses: glbforge/glbforge@main
+        with:
+          profile: mobile-hero
+          optimize: true      # open a PR with the web-ready files</code></pre>
+  <p>The Action looks only at the GLB and glTF files a pull request changed. It posts one report-card comment and gates the check on the budget. With <code>optimize: true</code> it also optimizes each failing asset, measures the visual difference, and opens a pull request against your branch with the fixed files.</p>
+  <h2>Fix what it finds</h2>
+  <p><code>npx glbforge optimize model.glb --profile mobile-hero</code> brings an asset inside the same budget and fails if the visual difference is over the profile's floor: <a href="/guides/shrink-ai-generated-3d-model/">worked example</a>.</p>
+  <p>Related: <a href="/guides/">all guides</a>.</p>
+  <footer><span>Open source, MIT.</span><a href="https://github.com/glbforge/glbforge">Star or file an issue on GitHub</a><a href="https://www.npmjs.com/package/glbforge">npm</a><a href="/llms.txt">llms.txt</a></footer>
+</div></body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reduce the file size of an AI-generated 3D model for the web — GLBForge</title>
+  <meta name="description" content="A Meshy, TRELLIS or Hunyuan3D export is tens of megabytes and millions of triangles. Three commands take it to a web budget and measure what changed: a worked example from 89.4 MB to 2.4 MB at 96.9% SSIM." />
+  <link rel="canonical" href="https://glbforge.dev/guides/shrink-ai-generated-3d-model/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="GLBForge" />
+  <meta property="og:title" content="Reduce the file size of an AI-generated 3D model for the web" />
+  <meta property="og:description" content="A Meshy, TRELLIS or Hunyuan3D export is tens of megabytes and millions of triangles. Three commands take it to a web budget and measure what changed: a worked example from 89.4 MB to 2.4 MB at 96.9% SSIM." />
+  <meta property="og:url" content="https://glbforge.dev/guides/shrink-ai-generated-3d-model/" />
+  <meta property="og:image" content="https://glbforge.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    h1 { font-size: 30px; line-height: 1.25; margin-bottom: 18px; }
+    h2 { font-size: 22px; margin: 34px 0 10px; } h3 { font-size: 17px; margin: 26px 0 8px; color: var(--accent); }
+    p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
+    code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+    pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--dim); font-weight: 600; }
+    footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+</head>
+<body><div class="wrap">
+  <p class="top"><a href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55,18.5 32,32 9,18.5" fill="#63b3ff"/><polygon points="55,18.5 55,45.5 32,59 32,32" fill="#7c5cff"/><polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/></svg> GLBForge</a><a href="/guides/">Guides</a><a href="/studio/">Studio</a><a href="/budgets/">Budgets</a><a href="https://github.com/glbforge/glbforge">GitHub</a></p>
+  <h1>Reduce the file size of an AI-generated 3D model for the web</h1>
+  <p>Image-to-3D and text-to-3D generators (Meshy, TRELLIS, Hunyuan3D and others) export far more than a web page can afford: millions of triangles and 4K textures. Three commands take such a file to a stated budget and tell you what the reduction cost.</p>
+  <p>The numbers below are from one real file, a textured Meshy export: 89.4 MB, 1,993,468 triangles, three textures up to 4096 px.</p>
+  <h2>1. See what is wrong</h2>
+  <pre><code>npx glbforge analyze model.glb --profile mobile-hero</code></pre>
+  <pre><code>  Score 20/100   Profile mobile-hero@3   ✗ over budget
+  Geometry
+    triangles      1,993,468  ✗ &gt; 150,000
+    draw calls     ~1  ✓ ≤ 4
+  Materials &amp; textures
+    textures       3 (17.5MB)  ✗ &gt; 4.0MB
+    est. GPU mem   191.5MB  ✗ &gt; 128.0MB
+    file size      89.4MB  ✗ &gt; 6.0MB</code></pre>
+  <p>Each failed line comes with a named rule and a fix. The command exits non-zero when the asset is over budget.</p>
+  <h2>2. Optimize to the budget</h2>
+  <pre><code>npx glbforge optimize model.glb --profile mobile-hero</code></pre>
+  <pre><code>    triangles         1,993,468  →       149,968
+    vertices          1,073,437  →       111,405
+    texture bytes        17.5MB  →         1.1MB
+    file size            89.4MB  →         2.4MB
+    score                20/100  →        95/100
+  visual fidelity ✓ SSIM 96.9%  weakest view 96.1% @ verify_135 · floor 94.0% · geometric deviation ≤ 0.1%
+  ✓ within mobile-hero@3 budget   (97.3% smaller)</code></pre>
+  <p>That writes <code>model.web.glb</code>. On this file the steps were: remove duplicates and unused data, weld vertices, simplify to the triangle budget, resize textures to 2048 px and encode them as WebP, then compress the geometry with meshopt.</p>
+  <h2>3. The fidelity number</h2>
+  <p><code>optimize</code> renders the original and the result from four fixed cameras and compares them with SSIM. The profile sets a floor (94% for <code>mobile-hero</code>); below it, the command fails instead of quietly shipping a worse model. To measure any two files yourself:</p>
+  <pre><code>npx glbforge verify model.web.glb model.glb</code></pre>
+  <pre><code>  mean 96.9%   min 96.1% @ verify_135   floor 94.0%
+  ✓ no visible loss by measurement</code></pre>
+  <p>What this measurement covers: the model's shape and its base color. It does not shade with normal or roughness maps, so damage to those maps would not show in the number.</p>
+  <h2>Loading the result</h2>
+  <p>The output uses meshopt compression, which three.js and <code>&lt;model-viewer&gt;</code> decode once a decoder is wired in:</p>
+  <pre><code>import { MeshoptDecoder } from 'meshoptimizer';
+gltfLoader.setMeshoptDecoder(MeshoptDecoder);</code></pre>
+  <p>Pass <code>--no-compress</code> to <code>optimize</code> to skip compression instead.</p>
+  <h2>Choosing a budget</h2>
+  <p><code>mobile-hero</code>, <code>desktop-hero</code> and <code>product-configurator</code> are published profiles with a rationale for every cap: <a href="/budgets/">budget profiles</a>. Profiles are versioned, so <code>mobile-hero@3</code> means the same thing next year.</p>
+  <h2>Without installing anything</h2>
+  <p>The same pipeline runs in the browser at <a href="/studio/">glbforge.dev/studio</a>: drop a GLB, read the report, optimize, compare before and after. Files are not uploaded.</p>
+  <p>Related: <a href="/guides/gltfpack-vs-gltf-transform-vs-glbforge/">how this compares with gltfpack and glTF Transform</a>, <a href="/guides/glb-to-usdz/">export the result to USDZ</a>, <a href="/guides/">all guides</a>.</p>
+  <footer><span>Open source, MIT.</span><a href="https://github.com/glbforge/glbforge">Star or file an issue on GitHub</a><a href="https://www.npmjs.com/package/glbforge">npm</a><a href="/llms.txt">llms.txt</a></footer>
+</div></body>
+</html>

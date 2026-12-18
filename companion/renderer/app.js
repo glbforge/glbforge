@@ -31,7 +31,8 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x777788, 0.5));
 
 // look-at (cursor / lean) → gesture (procedural) → model (normalized)
 const look = new THREE.Group(); look.position.y = -0.3; scene.add(look);   // model sits low; the top band is for the bubble
-const gesture = new THREE.Group(); look.add(gesture);
+const BASE_Y = -0.5;                                                       // the model's base: gestures turn and squash about it, so they stay planted
+const gesture = new THREE.Group(); gesture.position.y = BASE_Y; look.add(gesture);
 let model = null, mixer = null, clips = [], current = null, currentClip = null, currentLoop = true, idleName = null;
 let triangles = 0, meshes = 0;
 const clock = new THREE.Clock();
@@ -62,13 +63,13 @@ async function load() {
   model = gltf.scene;
   triangles = 0; meshes = 0;
   model.traverse((o) => { if (o.isMesh) { meshes++; const g = o.geometry; triangles += Math.floor((g.index ? g.index.count : g.attributes.position.count) / 3); } });
-  // Normalize: height 1, base at y = -0.5, footprint centred — framed on the rest pose so a clip's rise stays in view.
+  // Normalize: height 1, base on the gesture pivot (y = -0.5 in the look group), footprint centred — framed on the rest pose so a clip's rise stays in view.
   const box = new THREE.Box3().setFromObject(model);
   const size = new THREE.Vector3(); box.getSize(size);
   const s = 1 / Math.max(size.y, size.x * 0.8, size.z * 0.8, 1e-6);
   const center = new THREE.Vector3(); box.getCenter(center);
   model.scale.setScalar(s);
-  model.position.set(-center.x * s, -box.min.y * s - 0.5, -center.z * s);
+  model.position.set(-center.x * s, -box.min.y * s, -center.z * s);
   gesture.add(model);
   clips = gltf.animations;
   mixer = new THREE.AnimationMixer(model);
@@ -87,7 +88,7 @@ function play({ clip, loop = true, speed = 1 }) {
   if (!c) throw new Error(`no clip "${clip}" (have: ${clips.map((x) => x.name).join(', ') || 'none'})`);
   const action = mixer.clipAction(c);
   action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity).setEffectiveTimeScale(speed);
-  action.clampWhenFinished = false;
+  action.clampWhenFinished = !loop;      // a one-shot holds its last frame, so the fade back to idle blends two poses and not one pose with the bind pose
   if (current && current !== action) { current.crossFadeTo(action, 0.25, false); action.play(); }
   else action.play();
   current = action; currentClip = c; currentLoop = loop;
@@ -96,29 +97,105 @@ function play({ clip, loop = true, speed = 1 }) {
 }
 
 // --- procedural gestures on any GLB (no clip needed) ---
+// A gesture is a pose over its 0..1 length: slide x, lift y, pitch rx (+ leans toward the viewer), yaw ry,
+// roll rz, stretch sy (the width follows, so the volume stays) and size s; jz is a shiver laid on top.
+// Each one is built the way a hand animator would: it gathers before it goes, stretches on the way up,
+// squashes where it lands. The pose is then chased through a spring, so every stop overshoots a little and
+// settles instead of ending dead.
+const REST = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, sy: 1, s: 1 };
+const TAU = 2 * Math.PI;
+const smooth = (t) => t * t * (3 - 2 * t);
+/** A curve through [u, value] keys, eased between them. */
+function keys(u, ks) {
+  if (u <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    if (u <= ks[i][0]) { const [a, va] = ks[i - 1], [b, vb] = ks[i]; return va + (vb - va) * smooth((u - a) / (b - a)); }
+  }
+  return ks[ks.length - 1][1];
+}
+/** Time in the air: a parabola of height h between u = a and u = b, 0 outside. */
+const air = (u, a, b, h) => (u <= a || u >= b ? 0 : 4 * h * ((u - a) / (b - a)) * (1 - (u - a) / (b - a)));
+const GESTURES = {
+  // joy, a click: crouch, leave the ground long, land flat
+  hop: { dur: 0.85, pose: (u) => ({ y: air(u, 0.22, 0.78, 0.26), sy: keys(u, [[0, 1], [0.2, 0.84], [0.32, 1.16], [0.5, 1.04], [0.74, 1.12], [0.82, 0.8], [0.92, 1.05], [1, 1]]) }) },
+  // done: one big hop with a full turn in the air, then a small one with a wiggle
+  cheer: { dur: 1.6, pose: (u) => ({
+    y: air(u, 0.12, 0.52, 0.24) + air(u, 0.62, 0.9, 0.12),
+    ry: TAU * smooth(Math.min(1, Math.max(0, (u - 0.12) / 0.4))),
+    rz: u > 0.6 ? 0.12 * Math.sin(TAU * 2 * (u - 0.6) / 0.4) * (1 - u) / 0.4 : 0,
+    sy: keys(u, [[0, 1], [0.1, 0.82], [0.2, 1.18], [0.32, 1.03], [0.5, 1.12], [0.56, 0.8], [0.62, 0.9], [0.68, 1.1], [0.88, 1.06], [0.93, 0.86], [1, 1]]),
+  }) },
+  // yes: twice, the second smaller
+  nod: { dur: 0.9, pose: (u) => ({ rx: keys(u, [[0, 0], [0.18, 0.34], [0.4, -0.06], [0.6, 0.22], [0.82, -0.03], [1, 0]]), sy: keys(u, [[0, 1], [0.18, 0.96], [0.4, 1.02], [0.6, 0.97], [1, 1]]) }) },
+  // something started: startled upright, then one nod
+  perk: { dur: 1.0, pose: (u) => ({
+    y: keys(u, [[0, 0], [0.14, 0.07], [0.3, 0], [1, 0]]),
+    sy: keys(u, [[0, 1], [0.06, 0.93], [0.16, 1.16], [0.34, 0.98], [0.5, 1], [1, 1]]),
+    rx: keys(u, [[0, 0], [0.16, -0.1], [0.5, 0], [0.66, 0.26], [0.86, -0.04], [1, 0]]),
+    s: keys(u, [[0, 1], [0.16, 1.04], [0.4, 1], [1, 1]]),
+  }) },
+  // no
+  shake: { dur: 0.8, pose: (u) => ({ ry: 0.42 * Math.sin(3 * TAU * u) * (1 - u) ** 0.8, sy: 1 - 0.03 * Math.sin(Math.PI * u) }) },
+  // it broke: flinch back, shiver, sag forward and stay there a while before coming back up
+  slump: { dur: 2.4, pose: (u) => {
+    const shiver = u > 0.06 && u < 0.34 ? Math.sin(Math.PI * (u - 0.06) / 0.28) : 0;
+    return {
+      rx: keys(u, [[0, 0], [0.05, -0.2], [0.3, -0.06], [0.42, 0.36], [0.78, 0.34], [1, 0]]),
+      sy: keys(u, [[0, 1], [0.05, 1.08], [0.3, 1], [0.42, 0.86], [0.78, 0.88], [1, 1]]),
+      s: keys(u, [[0, 1], [0.42, 0.97], [0.78, 0.97], [1, 1]]),
+      x: 0.012 * shiver * Math.sin(TAU * 11 * u * 2.4),
+      jz: 0.05 * shiver * Math.sin(TAU * 9 * u * 2.4),
+    };
+  } },
+  // hello, goodbye: rock from side to side, a small lift on each side
+  wave: { dur: 1.3, pose: (u) => { const e = Math.sin(Math.PI * u), w = Math.sin(2 * TAU * u); return { rz: 0.17 * w * e, x: 0.03 * w * e, y: 0.03 * Math.abs(w) * e }; } },
+  // it needs you: lean in, come closer, three quick hops tipping side to side
+  beckon: { dur: 2.0, pose: (u) => {
+    const y = air(u, 0.14, 0.32, 0.1) + air(u, 0.36, 0.54, 0.1) + air(u, 0.58, 0.76, 0.1);
+    return {
+      y, sy: 1 + 0.7 * y,
+      rx: keys(u, [[0, 0], [0.12, 0.2], [0.8, 0.2], [1, 0]]),
+      s: keys(u, [[0, 1], [0.12, 1.07], [0.8, 1.07], [1, 1]]),
+      rz: u > 0.14 && u < 0.8 ? 0.1 * Math.sin(TAU * 1.5 * (u - 0.14) / 0.66) : 0,
+    };
+  } },
+  // excited: wind up the other way, go round, run a little past
+  spin: { dur: 1.1, pose: (u) => ({ ry: keys(u, [[0, 0], [0.16, -0.45], [0.8, TAU + 0.25], [1, TAU]]), sy: keys(u, [[0, 1], [0.16, 0.92], [0.5, 1.08], [0.85, 0.96], [1, 1]]), y: air(u, 0.2, 0.8, 0.06) }) },
+  // goodbye: a bow, held
+  bow: { dur: 1.5, pose: (u) => ({ rx: keys(u, [[0, 0], [0.25, 0.5], [0.6, 0.5], [0.85, -0.05], [1, 0]]), sy: keys(u, [[0, 1], [0.25, 0.94], [0.6, 0.94], [1, 1]]) }) },
+};
 let tween = null;
-const GESTURES = { hop: 0.6, spin: 1.0, nod: 0.7, shake: 0.6, wave: 1.2 };
 function emote({ gesture: name = 'hop', seconds }) {
-  const dur = seconds ?? GESTURES[name];
-  if (dur === undefined) throw new Error(`unknown gesture "${name}" (${Object.keys(GESTURES).join(' | ')})`);
-  tween = { name, t0: clock.elapsedTime, dur };
+  const g = GESTURES[name];
+  if (!g) throw new Error(`unknown gesture "${name}" (${Object.keys(GESTURES).join(' | ')})`);
   lastInteraction = clock.elapsedTime;
-  return { gesture: name, seconds: dur };
+  // A model that brings its own clip of this name plays that: a rigged character waves an arm, it does not rock as a block.
+  const own = clips.find((c) => c.name.toLowerCase() === name && c.name !== idleName);
+  if (own) { play({ clip: own.name, loop: false }); return { gesture: name, clip: own.name, seconds: Math.round(own.duration * 100) / 100 }; }
+  const dur = seconds ?? g.dur;
+  tween = { name, t0: clock.elapsedTime, dur };
+  return { gesture: name, clip: null, seconds: dur };
 }
 let lean = 0;           // drag lean (radians), decays
-function applyGesture(now) {
-  gesture.position.set(0, 0, 0); gesture.rotation.set(0, 0, -lean); gesture.scale.setScalar(1);
-  if (!tween) return;
-  const u = Math.min(1, (now - tween.t0) / tween.dur);
-  const arc = Math.sin(Math.PI * u);
-  switch (tween.name) {
-    case 'hop': gesture.position.y = 0.18 * arc; gesture.scale.set(1 + 0.06 * (1 - arc) ** 4, 1 - 0.1 * (1 - arc) ** 4, 1 + 0.06 * (1 - arc) ** 4); break;
-    case 'spin': gesture.rotation.y = 2 * Math.PI * (0.5 - 0.5 * Math.cos(Math.PI * u)); break;
-    case 'nod': gesture.rotation.x = 0.28 * Math.sin(2 * Math.PI * u) * (1 - u * 0.3); break;
-    case 'shake': gesture.rotation.y = 0.35 * Math.sin(3 * Math.PI * u) * (1 - u); break;
-    case 'wave': gesture.rotation.z += 0.12 * Math.sin(4 * Math.PI * u) * arc; gesture.position.y = 0.03 * arc; break;
+const pose = { ...REST }, vel = { x: 0, y: 0, rx: 0, ry: 0, rz: 0, sy: 0, s: 0 };
+const STIFF = 420, DAMP = 2 * 0.52 * Math.sqrt(STIFF);                     // a little under critical: one small overshoot
+function applyGesture(now, dt) {
+  let target = REST, jz = 0;
+  if (tween) {
+    const u = Math.min(1, (now - tween.t0) / tween.dur);
+    target = { ...REST, ...GESTURES[tween.name].pose(u) };
+    jz = target.jz ?? 0;
+    if (u >= 1) {                                                            // a full turn ends where it began: do not unwind it
+      tween = null; target = REST;
+      pose.ry -= TAU * Math.round(pose.ry / TAU);
+    }
   }
-  if (u >= 1) tween = null;
+  const h = Math.min(dt, 0.05);
+  for (const k in vel) { vel[k] += (STIFF * (target[k] - pose[k]) - DAMP * vel[k]) * h; pose[k] += vel[k] * h; }
+  const sy = Math.max(0.5, pose.sy), w = pose.s / Math.sqrt(sy);
+  gesture.position.set(pose.x, BASE_Y + Math.max(0, pose.y), 0);
+  gesture.rotation.set(pose.rx, pose.ry, pose.rz + jz - lean);
+  gesture.scale.set(w, pose.s * sy, w);
 }
 
 // --- speech bubble (with a thinking state and streamed text) ---
@@ -163,7 +240,7 @@ setInterval(async () => {
   gaze.x = inRange ? THREE.MathUtils.clamp((c.x - 0.5) * 0.9, -0.45, 0.45) : 0;
   gaze.y = inRange ? THREE.MathUtils.clamp((c.y - 0.5) * 0.35, -0.18, 0.18) : 0;
 }, 120);
-const FIDGETS = ['nod', 'wave', 'shake', 'hop'];
+const FIDGETS = ['nod', 'wave', 'perk', 'hop', 'shake'];
 let fidgetIx = 0;
 function maybeFidget(now) {
   if (thinking || tween || bubbleUntil > performance.now() || chatBox.classList.contains('show')) return;
@@ -245,7 +322,7 @@ function frame(now = 0) {
   look.rotation.y += (gaze.x - look.rotation.y) * 0.08;
   look.rotation.x += ((thinking ? 0.06 * Math.sin(clock.elapsedTime * 2.2) : gaze.y) - look.rotation.x) * 0.08;
   lean *= 0.9;
-  applyGesture(clock.elapsedTime);
+  applyGesture(clock.elapsedTime, dt);
   maybeFidget(clock.elapsedTime);
   renderer.render(scene, camera);
 }
