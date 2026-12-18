@@ -35,8 +35,11 @@
   replacement is one `POST /openapi/v2/text-to-3d` that returns the textured
   model, or the bare mesh with `should_texture: false`. Meshy prices the one
   call the same as a preview plus a refine, and a mesh-only call the same as a
-  preview. Written from Meshy's documentation and exercised against mocked
-  responses only: no generation has been run against the live API yet.
+  preview. Run once against the live API (2026-12-18): a textured
+  `glbforge meshy text` generation was accepted, read back through
+  `/openapi/v2/tasks/{id}` and downloaded as a GLB with its base-color
+  texture attached. The mesh-only form is exercised against mocked responses
+  only.
   - `glbforge meshy text "<prompt>"` starts one task instead of two and prints
     one task id. `--no-texture` makes the bare mesh; `--no-refine` still works
     as its deprecated alias. `--art-style` and `--seed` are accepted, warn on
