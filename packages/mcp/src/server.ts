@@ -1028,7 +1028,7 @@ export function createServer(): McpServer {
       image: z.string().optional().describe('image-to-3d: local path or http(s) URL'),
       prompt: z.string().optional().describe('text-to-3d: what to generate; retexture: the style prompt'),
       refine_from: z.string().optional()
-        .describe('No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. Use kind "retexture" with input_task_id instead'),
+        .describe('No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. A text-to-3d task is already textured unless should_texture was false; to texture an untextured mesh use kind "retexture" with input_task_id'),
       input_task_id: z.string().optional()
         .describe('remesh/retexture: the SUCCEEDED task to operate on'),
       topology: z.enum(['quad', 'triangle']).optional().describe('remesh: output topology'),
@@ -1041,9 +1041,11 @@ export function createServer(): McpServer {
     // still sends it must not have a new, paid task started in its place.
     if (refine_from) {
       throw new Error(
-        'refine_from is no longer accepted: Meshy retires the preview/refine request on 2027-03-15, and a ' +
-        'text-to-3d task is now made textured in one call. To texture a finished mesh, call kind "retexture" ' +
-        `with input_task_id "${refine_from}" and a prompt.`,
+        'refine_from is no longer accepted, and nothing was sent or spent: Meshy retires the preview/refine ' +
+        'request on 2027-03-15. A text-to-3d task is now textured in one call, so unless it was started with ' +
+        `should_texture=false, "${refine_from}" is already textured: fetch it with meshy_download. Only if ` +
+        `"${refine_from}" is an untextured mesh, texture it with kind "retexture", input_task_id ` +
+        `"${refine_from}" and a prompt.`,
       );
     }
     const client = new MeshyClient();

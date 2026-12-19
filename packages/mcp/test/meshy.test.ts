@@ -68,7 +68,11 @@ describe('meshy_create_task, kind text-to-3d', () => {
     ]) {
       const r = await call(args);
       expect(r.ok).toBe(false);
-      expect(JSON.stringify(r.errors)).toMatch(/refine_from is no longer accepted.*retexture.*pv_9/);
+      // Download comes first: an id from a default call is already textured,
+      // and a caller must not be steered into paying to retexture it.
+      expect(JSON.stringify(r.errors)).toMatch(
+        /refine_from is no longer accepted.*nothing was sent or spent.*pv_9.*already textured.*meshy_download.*Only if.*untextured mesh.*retexture.*pv_9/,
+      );
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

@@ -51,10 +51,11 @@
     **textured** model by default (it used to start the untextured preview),
     so the same call costs what preview plus refine did. `should_texture` and
     `enable_pbr` now apply to it; `should_texture: false` is the old
-    preview. `refine_from` is refused with an error that names the
-    replacement, before anything is sent or spent: a text-to-3D task cannot
-    be refined, so texture a finished mesh with `kind: "retexture"` and
-    `input_task_id`. The tool count is unchanged.
+    preview. `refine_from` is refused before anything is sent or spent: a
+    text-to-3D task cannot be refined. The error says the task is already
+    textured unless it was started with `should_texture: false` and points
+    to `meshy_download`, and names `kind: "retexture"` with `input_task_id`
+    only for an untextured mesh. The tool count is unchanged.
   - `@glbforge/meshy` gains `createTextTo3D(params)` and `TextTo3DParams`
     (`prompt`, `should_texture`, `texture_model`, `texture_prompt`,
     `texture_image_url`, `enable_pbr`, `ai_model`, `should_remesh`,

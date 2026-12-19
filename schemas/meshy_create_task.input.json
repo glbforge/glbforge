@@ -24,7 +24,7 @@
     },
     "refine_from": {
       "type": "string",
-      "description": "No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. Use kind \"retexture\" with input_task_id instead"
+      "description": "No longer accepted (Meshy retires preview/refine on 2027-03-15): the call fails and spends nothing. A text-to-3d task is already textured unless should_texture was false; to texture an untextured mesh use kind \"retexture\" with input_task_id"
     },
     "input_task_id": {
       "type": "string",
