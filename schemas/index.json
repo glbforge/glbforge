@@ -156,7 +156,7 @@
       "readOnly": false
     },
     "meshy_create_task": {
-      "description": "Start a Meshy generation task (needs MESHY_API_KEY — check capabilities first). kind \"image-to-3d\" takes a local image path or URL; kind \"text-to-3d\" takes a prompt (geometry preview stage — pass refine_from to texture a finished preview). Returns a task id immediately; poll meshy_task_status (generation takes minutes).",
+      "description": "Start a Meshy generation task (needs MESHY_API_KEY — check capabilities first). kind \"image-to-3d\" takes a local image path or URL; kind \"text-to-3d\" takes a prompt and makes the textured model in one task (should_texture=false makes the bare mesh for less; texture it afterwards with kind \"retexture\" and input_task_id — a text-to-3d task cannot be refined). Returns a task id immediately; poll meshy_task_status (generation takes minutes).",
       "input": "meshy_create_task.input.json",
       "output": "meshy_create_task.output.json",
       "readOnly": false
