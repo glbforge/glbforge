@@ -65,6 +65,30 @@
     still exist and still send `mode`; they are marked `@deprecated` and stop
     working when Meshy retires `mode`.
 
+### Fixed
+
+- **A material without a name was reported as no material.** glTF does not
+  require `name` on a material and AI generators routinely leave it out: a
+  Meshy text-to-3D export whose only primitive has `material: 0`, with a
+  base-color texture, got `mat/no-material` ("1 primitive(s) have no material
+  and will render with the default white PBR material"). `analyze` kept only
+  the material's name on each primitive, an absent name reads as `''`, and the
+  rule tested the name. `geo/missing-uvs` joined on the same name and was
+  wrong in two ways: a primitive with no UVs and an unnamed material was
+  called "no material" (a warning) whether that material samples a texture
+  (which is the error) or is a flat colour (information), and two materials
+  sharing a name were both judged by the first one. Each primitive in the
+  report now carries `materialIndex`, its position in `materials` or `null`
+  when it has none, and both rules use it. `materialName` stays, for display,
+  and is now the same string `materials` lists (`"(unnamed)"`, where it used
+  to be `""`). Neither rule's id, severity or wording changed and no rule
+  pack or profile version moves: the `inspect` path behind the packs already
+  bound by index, so the frozen example table is untouched. The Studio's
+  stored-report `SCHEMA` stays at 1: its Inspector does not read the
+  primitive records, and a bump would delete every asset a browser has
+  cached. An asset cached before this fix keeps the finding it was stored
+  with until it is dropped in again.
+
 ## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
 
 What moves for an existing user: every optimized file is smaller and its

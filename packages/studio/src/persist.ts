@@ -28,6 +28,10 @@ const CAP = 40;
  * for that browser until someone opens devtools. A row whose `v` does not
  * match is dropped on load instead. Losing a cached asset costs one re-drop;
  * the alternative cost the whole app.
+ *
+ * A field the Inspector never reads is not a reason to bump: a bump deletes
+ * every cached asset, bytes included, in every browser. `materialIndex` on
+ * the primitive records was added without one for that reason.
  */
 const SCHEMA = 1;
 
