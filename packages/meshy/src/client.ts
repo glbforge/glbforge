@@ -5,6 +5,7 @@ import type {
   RemeshParams,
   RetextureParams,
   TaskKind,
+  TextTo3DParams,
   TextTo3DPreviewParams,
   TextTo3DRefineParams,
   TextureModel,
@@ -141,12 +142,36 @@ export class MeshyClient {
     return id;
   }
 
-  /** Stage 1 of text-to-3D: geometry preview (fast, cheap). */
+  /**
+   * Text to 3D in one call: a textured model, or the bare mesh with
+   * `should_texture: false`. This is the request without `mode`, the only
+   * form Meshy accepts after 2027-03-15. The task cannot be refined later;
+   * to texture a mesh made with `should_texture: false`, pass its id to
+   * `createRetexture`.
+   */
+  async createTextTo3D(params: TextTo3DParams): Promise<string> {
+    const textured = params.should_texture !== false;
+    return this.create('text-to-3d', {
+      ...params,
+      ...(textured && { texture_model: params.texture_model ?? DEFAULT_TEXTURE_MODEL }),
+    });
+  }
+
+  /**
+   * Stage 1 of the two-step text-to-3D: the untextured mesh.
+   * @deprecated Meshy stops accepting `mode` on 2027-03-15. Use
+   * `createTextTo3D({ prompt, should_texture: false })`.
+   */
   async createTextTo3DPreview(params: TextTo3DPreviewParams): Promise<string> {
     return this.create('text-to-3d', { mode: 'preview', ...params });
   }
 
-  /** Stage 2 of text-to-3D: texture the accepted preview. */
+  /**
+   * Stage 2 of the two-step text-to-3D: texture a finished preview.
+   * @deprecated Meshy stops accepting `mode` on 2027-03-15. Use
+   * `createTextTo3D` for a textured model in one call, or `createRetexture`
+   * to texture a mesh that already exists.
+   */
   async createTextTo3DRefine(params: TextTo3DRefineParams): Promise<string> {
     return this.create('text-to-3d', { mode: 'refine', ...params });
   }

@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import pc from 'picocolors';
 import { MeshyClient, type MeshyTask, type TaskKind } from '@glbforge/meshy';
 
@@ -89,40 +89,40 @@ export function registerMeshyCommands(
 
   meshy
     .command('text')
-    .description('Text → 3D (preview + refine unless --no-refine).')
+    .description('Text → 3D in one call. Textured GLB out, or the bare mesh with --no-texture.')
     .argument('<prompt>', 'what to generate')
     .option('-o, --out <file>', 'output GLB path', 'meshy-output.glb')
-    .option('--no-refine', 'stop after the untextured preview stage')
-    .option('--art-style <style>', 'realistic | sculpture')
-    .option('--seed <n>', 'seed for reproducible geometry', (v) => parseInt(v, 10))
+    .option('--no-texture', 'mesh only (faster, cheaper); texture it later with `meshy retexture`')
+    // Options of the two-step request Meshy retires on 2027-03-15. They still
+    // parse, so a script that passes them keeps running, and say what became
+    // of them; none is sent, because a one-call request answers 400 to a
+    // parameter it does not define.
+    .addOption(new Option('--no-refine', 'deprecated: same as --no-texture').hideHelp())
+    .addOption(new Option('--art-style <style>', 'deprecated: ignored, Meshy v2 has no art styles').hideHelp())
+    .addOption(new Option('--seed <n>', 'deprecated: ignored, Meshy v2 text-to-3D takes no seed').hideHelp())
     .option('--optimize', 'run glbforge optimize on the result')
     .option('-p, --profile <name>', 'budget profile for --optimize', 'mobile-hero')
     .action(async (prompt: string, opts: {
-      out: string; refine: boolean; artStyle?: 'realistic' | 'sculpture';
-      seed?: number; optimize?: boolean; profile: string;
+      out: string; texture: boolean; refine: boolean; artStyle?: string;
+      seed?: string; optimize?: boolean; profile: string;
     }) => {
+      const warn = (message: string) => console.error(pc.yellow(`  ${message}`));
+      if (!opts.refine) warn('--no-refine is deprecated: use --no-texture (same result, one task).');
+      if (opts.artStyle !== undefined) {
+        warn('--art-style is ignored: Meshy API v2 has no art styles. Describe the style in the prompt.');
+      }
+      if (opts.seed !== undefined) {
+        warn('--seed is ignored: Meshy API v2 text-to-3D takes no seed.');
+      }
       const client = new MeshyClient();
-      console.log(pc.dim('  preview stage…'));
-      const previewId = await client.createTextTo3DPreview({
+      const taskId = await client.createTextTo3D({
         prompt,
-        art_style: opts.artStyle,
-        seed: opts.seed,
+        should_texture: opts.texture && opts.refine,
       });
-      console.log(`  task ${previewId}`);
-      let task = await client.waitForTask('text-to-3d', previewId, {
+      console.log(`  task ${taskId}`);
+      const task = await client.waitForTask('text-to-3d', taskId, {
         onProgress: progressLine,
       });
-
-      if (opts.refine) {
-        console.log(pc.dim('  refine stage…'));
-        const refineId = await client.createTextTo3DRefine({
-          preview_task_id: previewId,
-        });
-        console.log(`  task ${refineId}`);
-        task = await client.waitForTask('text-to-3d', refineId, {
-          onProgress: progressLine,
-        });
-      }
       await downloadTo(client, task, opts.out);
       if (opts.optimize) {
         const passed = await optimizeFile(
