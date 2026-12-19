@@ -84,8 +84,10 @@
   to be `""`). Neither rule's id, severity or wording changed and no rule
   pack or profile version moves: the `inspect` path behind the packs already
   bound by index, so the frozen example table is untouched. The Studio's
-  stored-report `SCHEMA` goes to 2 for the new field, which drops assets
-  cached by an older bundle on first load.
+  stored-report `SCHEMA` stays at 1: its Inspector does not read the
+  primitive records, and a bump would delete every asset a browser has
+  cached. An asset cached before this fix keeps the finding it was stored
+  with until it is dropped in again.
 
 ## 0.10.0 — 2026-12-10 — smaller files, a provider leaves, Meshy moves to v2
 
