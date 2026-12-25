@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 — 2026-12-25 — Meshy text-to-3D in one call, unnamed materials, guides
+
+What moves for an existing user: MCP `meshy_create_task` with a text prompt
+now returns a **textured** model, so the same call costs what preview plus
+refine did, and `refine_from` is refused before anything is sent.
+`glbforge meshy text` starts one task instead of two. In the analysis report
+each primitive gains `materialIndex`, and `materialName` reads `"(unnamed)"`
+where it used to be `""`. Budget profiles and rule packs are unchanged.
 
 ### Added
 
