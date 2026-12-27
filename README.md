@@ -5,7 +5,8 @@
 Guides: [GLB to USDZ without a Mac](https://glbforge.dev/guides/glb-to-usdz/) ·
 [shrink an AI-generated model](https://glbforge.dev/guides/shrink-ai-generated-3d-model/) ·
 [lint GLB files in CI](https://glbforge.dev/guides/lint-gltf-in-ci/) ·
-[gltfpack vs glTF Transform vs GLBForge, measured](https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/).
+[gltfpack vs glTF Transform vs GLBForge, measured](https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/) ·
+[the MCP server with Claude Code and Cursor](https://glbforge.dev/guides/glbforge-mcp-server-claude-code/).
 If GLBForge saved you a step, a star on this repository helps the next person find it.
 
 The deterministic layer after 3D generation, built for agents and CI. Two

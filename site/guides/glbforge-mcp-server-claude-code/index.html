@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Use the GLBForge MCP server with Claude Code, Cursor and other agents — GLBForge</title>
+  <meta name="description" content="Add the GLBForge MCP server to Claude Code, Cursor or any MCP client with one command, see which tools it exposes for inspecting, optimizing and exporting 3D models, and what a call returns." />
+  <link rel="canonical" href="https://glbforge.dev/guides/glbforge-mcp-server-claude-code/" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta name="theme-color" content="#0b0d14" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="GLBForge" />
+  <meta property="og:title" content="Use the GLBForge MCP server with Claude Code, Cursor and other agents" />
+  <meta property="og:description" content="Add the GLBForge MCP server to Claude Code, Cursor or any MCP client with one command, see which tools it exposes for inspecting, optimizing and exporting 3D models, and what a call returns." />
+  <meta property="og:url" content="https://glbforge.dev/guides/glbforge-mcp-server-claude-code/" />
+  <meta property="og:image" content="https://glbforge.dev/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    * { box-sizing: border-box; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    .wrap { max-width: 860px; margin: 0 auto; }
+    .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
+    .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
+    a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+    h1 { font-size: 30px; line-height: 1.25; margin-bottom: 18px; }
+    h2 { font-size: 22px; margin: 34px 0 10px; } h3 { font-size: 17px; margin: 26px 0 8px; color: var(--accent); }
+    p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
+    code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+    pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
+    th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--dim); font-weight: 600; }
+    footer { margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+</head>
+<body><div class="wrap">
+  <p class="top"><a href="/"><svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><polygon points="32,5 55,18.5 32,32 9,18.5" fill="#63b3ff"/><polygon points="55,18.5 55,45.5 32,59 32,32" fill="#7c5cff"/><polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/></svg> GLBForge</a><a href="/guides/">Guides</a><a href="/studio/">Studio</a><a href="/budgets/">Budgets</a><a href="https://github.com/glbforge/glbforge">GitHub</a></p>
+  <h1>Use the GLBForge MCP server with Claude Code, Cursor and other agents</h1>
+  <p>GLBForge (one word: GLB, the binary glTF format, plus forge) has an MCP server, <code>@glbforge/mcp</code>. It lets a coding agent inspect, render, compare, optimize and export 3D models (<code>.glb</code>, <code>.gltf</code>, <code>.usdz</code>, <code>.usda</code>, <code>.usdc</code>) on the machine it runs on. It is MIT licensed, runs on Node with no Blender and no GPU, and is in the official MCP registry as <code>dev.glbforge/glbforge</code>.</p>
+  <h2>Add it to Claude Code</h2>
+  <pre><code>claude mcp add glbforge -- npx -y @glbforge/mcp</code></pre>
+  <p>Restart Claude Code, or reload MCP servers, and the tools are available. Nothing else is installed and no account is needed.</p>
+  <h2>Add it to a project, for Claude Code and Cursor</h2>
+  <pre><code>npx glbforge init --client both</code></pre>
+  <p>Run in a project directory, it printed:</p>
+  <pre><code>  glbforge init — profile mobile-hero, assets in assets/
+  + CLAUDE.md          created  agent instructions between &lt;!-- glbforge:start/end --&gt; markers
+  ~ package.json       updated  added glbforge to devDependencies — run your package manager's install
+  + .mcp.json          created  mcpServers.glbforge → npx -y @glbforge/mcp
+  + .cursor/mcp.json   created  mcpServers.glbforge → npx -y @glbforge/mcp</code></pre>
+  <p><code>--client claude</code> (the default) writes only <code>.mcp.json</code>, <code>--client cursor</code> only <code>.cursor/mcp.json</code>. <code>--dry-run</code> shows the changes without writing. The command can be run again without duplicating anything.</p>
+  <h2>Any other MCP client</h2>
+  <p>The server speaks MCP over stdio. A client that takes a JSON server entry needs this, which is what <code>init</code> writes:</p>
+  <pre><code>{
+  "mcpServers": {
+    "glbforge": {
+      "command": "npx",
+      "args": ["-y", "@glbforge/mcp"]
+    }
+  }
+}</code></pre>
+  <h2>The tools it exposes</h2>
+  <table><thead><tr><th>Group</th><th>Tools</th><th>Changes files</th></tr></thead><tbody><tr><td>Read a model</td><td><code>inspect</code>, <code>diff</code>, <code>validate</code>, <code>inspect_all</code>, <code>inspect_geometry</code>, <code>inspect_animation</code>, <code>inspect_materials</code>, <code>analyze_performance</code></td><td>no</td></tr><tr><td>Check a web budget</td><td><code>analyze_glb</code>, <code>inspect_report</code>, <code>audit_directory</code>, <code>list_profiles</code>, <code>compare_glb</code></td><td>no</td></tr><tr><td>See it</td><td><code>render</code>, <code>render_preview</code>, <code>render_animation_strip</code></td><td>only when asked to save the image</td></tr><tr><td>Make it web-ready</td><td><code>optimize_glb</code>, <code>ship_asset</code></td><td>writes a new file</td></tr><tr><td>Make a model from 2D</td><td><code>extrude_image</code></td><td>writes a new file</td></tr><tr><td>Add motion</td><td><code>animate</code></td><td>writes a new file</td></tr><tr><td>Export</td><td><code>export_usdz</code>, <code>export_stl</code></td><td>writes a new file</td></tr><tr><td>Generate (needs your own API key)</td><td><code>generate_image_to_3d</code>, <code>generation_status</code>, <code>meshy_create_task</code>, <code>meshy_task_status</code>, <code>meshy_download</code></td><td>writes a new file</td></tr><tr><td>Ask what is available</td><td><code>capabilities</code></td><td>no</td></tr></tbody></table>
+  <p>The read-only tools are marked <code>readOnlyHint</code>, so a client can approve them automatically. Tools that write a model file accept <code>dry_run</code>, which reports what would change without writing it.</p>
+  <p>It also ships four prompts: <code>web-ready-mobile-hero</code>, <code>logo-keychain</code>, <code>audit-and-fix-folder</code>, <code>ar-ready-usdz</code>.</p>
+  <h2>What a call returns</h2>
+  <p>Every tool answers with the same envelope: <code>{ ok, summary, duration_ms, errors[], data }</code>. This is <code>inspect</code> on a 149,928-triangle character, with the <code>errors</code> list shortened to its first entry:</p>
+  <pre><code>{
+  "ok": true,
+  "summary": "1 mesh, 149,928 triangles, 1.13 × 1.90 × 0.44 m, Y-up. One shell, not watertight. Origin at the bounding-box centre, 0.95 m above the base. 2 nodes (depth 9), transforms applied. 9 clips, 4.0 s, all moving. Front: unknown (declare it with an expectation). WARNING topo/open-edges: Mesh_0 is not a closed surface: 62 boundary loops totalling 124 open edges after welding by position. ...",
+  "duration_ms": 186,
+  "errors": [
+    {
+      "code": "TOPO_OPEN_EDGES",
+      "severity": "warning",
+      "prim_path": "/Asset/Body_21/Prim_0",
+      "message": "Mesh_0 is not a closed surface: 62 boundary loops totalling 124 open edges after welding by position.",
+      "suggested_fix": "Fill the holes (Blender: select non-manifold → Mesh › Clean Up › Fill Holes, or F on the boundary loop). Welding is already exact-position, so only true gaps remain.",
+      "data": {
+        "rule": "topo/open-edges",
+        "pack": "core-geometry@1",
+        "certainty": "measured",
+        "likely_cause": "Many small openings: faces dropped by a modifier or a decimation, or geometry that was never joined.",
+        "cause_confidence": 0.5
+      }
+    }
+  ]
+}</code></pre>
+  <p>An agent branches on <code>code</code> and <code>rule</code>, which are stable, and goes back to the part named by <code>prim_path</code>. A message states what was measured; a <code>likely_cause</code> is an inference and carries its own confidence. Tools that read or write a model can also return a rendered PNG, so the agent sees the result.</p>
+  <h2>Three things to know</h2>
+  <ul><li><strong>Pass absolute paths.</strong> Relative paths resolve against the server process's working directory, which most clients do not set to your project. A miss returns <code>FILE_NOT_FOUND</code> with the path it tried.</li><li><strong>Generation is optional and uses your own keys.</strong> <code>capabilities</code> reports which providers have a key (<code>FAL_KEY</code>, <code>MESHY_API_KEY</code>) and whether a KTX2 encoder is installed. Everything else runs locally, needs no key, and uploads nothing.</li><li><strong>Same input, same output.</strong> Analysis, optimization, extrusion and rendering are deterministic, and every written file comes back with its <code>sha256</code>. Generation is the one step that is not.</li></ul>
+  <h2>A first request</h2>
+  <p>After adding the server, ask the agent in plain words:</p>
+  <pre><code>Inspect /absolute/path/to/model.glb, then make it fit the mobile-hero budget and show me the before and after.</code></pre>
+  <p>The agent calls <code>inspect</code> and <code>analyze_glb</code>, then <code>optimize_glb</code> or <code>ship_asset</code>, which report the size, the triangle count and the measured visual difference (SSIM) against the profile's floor.</p>
+  <p>Related: <a href="/budgets/">what the budgets are</a>, <a href="/guides/lint-gltf-in-ci/">the same checks in CI</a>, <a href="/guides/">all guides</a>. Source and tool schemas: <a href="https://github.com/glbforge/glbforge">https://github.com/glbforge/glbforge</a></p>
+  <footer><span>Open source, MIT.</span><a href="https://github.com/glbforge/glbforge">Star or file an issue on GitHub</a><a href="https://www.npmjs.com/package/glbforge">npm</a><a href="/llms.txt">llms.txt</a></footer>
+</div></body>
+</html>

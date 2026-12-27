@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A guide for the MCP server**, at
+  `glbforge.dev/guides/glbforge-mcp-server-claude-code/`: the install line for
+  Claude Code, `glbforge init --client both` for a project, the JSON entry for
+  any other client, the tools grouped by what they do, and one real `inspect`
+  reply. The 2026-12-27 visibility run found that Google rewrites "GLBForge"
+  to "GLOWForge" in the question "How do I use the GLBForge MCP server with
+  Claude Code" and answers about other products, and that glbforge.dev had no
+  page titled for its MCP server. Linked from the landing page's FAQ,
+  `llms.txt`, the README and the sitemap.
+
 ## 0.11.0 — 2026-12-25 — Meshy text-to-3D in one call, unnamed materials, guides
 
 What moves for an existing user: MCP `meshy_create_task` with a text prompt

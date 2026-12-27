@@ -207,7 +207,7 @@ async function guides() {
   ].join('\n');
   await emit('site/guides/index.html', fill({
     title: 'Guides: optimizing, checking and exporting glTF / GLB',
-    description: 'How to shrink an AI-generated 3D model for the web, convert GLB to USDZ without a Mac, lint GLB files in CI, and how GLBForge compares with gltfpack and glTF Transform.',
+    description: 'How to shrink an AI-generated 3D model for the web, convert GLB to USDZ without a Mac, lint GLB files in CI, add the GLBForge MCP server to Claude Code or Cursor, and how GLBForge compares with gltfpack and glTF Transform.',
     path: '/guides/',
   }, render(index)), 'docs/guides/guides.json');
   if (!listed('/guides/')) gate('site/sitemap.xml', 'does not list /guides/');
