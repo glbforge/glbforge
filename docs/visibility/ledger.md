@@ -5,16 +5,17 @@
 > GLBForge is *found* on undirected AI/search queries, not whether it is
 > described correctly (that is `pnpm docs:check` + the info pass).
 
-**Latest:** 2026-09-28 — baseline (perplexity, google) · [run](runs/2026-09-28-baseline.md)
+**Latest:** 2026-12-27 — after-listings (google) · [run](runs/2026-12-27-after-listings.md)
 
 ## Trend
 
-| metric | 2026-09-28 |
-|---|---|
-| undirected_surfaced | 0/6 (0%) |
-| undirected_recommended | 0/6 (0%) |
-| named_correct | 2/2 (100%) |
+| metric | 2026-09-28 | 2026-12-27 |
+|---|---|---|
+| undirected_surfaced | 0/6 (0%) | 0/7 (0%) |
+| undirected_recommended | 0/6 (0%) | 0/7 (0%) |
+| named_correct | 2/2 (100%) | 1/2 (50%) |
 
 ## Runs
 
+- **2026-12-27** — [after-listings](runs/2026-12-27-after-listings.md) — google — undirected_surfaced 0/7 · undirected_recommended 0/7 · named_correct 1/2
 - **2026-09-28** — [baseline](runs/2026-09-28-baseline.md) — perplexity, google — undirected_surfaced 0/6 · undirected_recommended 0/6 · named_correct 2/2
