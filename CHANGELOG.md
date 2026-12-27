@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **glbforge.dev opens with the companion, live.** The landing page's hero is
+  the character itself: it performs the desktop companion's own gestures, acts
+  out what each Claude Code hook makes it do with the text `hook.mjs` sends,
+  and takes any GLB you drop on it (read in the browser, never uploaded). No
+  model is called on the page and it says so. The gesture code moved from
+  `companion/renderer/app.js` to `companion/renderer/gestures.js`, unchanged;
+  `pnpm docs:sync` writes the site's copy and `docs:check` fails when the two
+  differ. The site is light now, reading pages included.
+
 ## 0.11.0 — 2026-12-25 — Meshy text-to-3D in one call, unnamed materials, guides
 
 What moves for an existing user: MCP `meshy_create_task` with a text prompt

@@ -230,6 +230,7 @@ Task pages with commands that were run and their real output:
 - Site: https://glbforge.dev
 - Guides: https://glbforge.dev/guides/
 - Studio (in-browser): https://glbforge.dev/studio
+- Companion, live demo (drop in a GLB; scripted, no model behind it): https://glbforge.dev/#companion
 - Source (MIT): https://github.com/glbforge/glbforge
 - npm: https://www.npmjs.com/package/glbforge
 - Instagram (official account, @glbforge.dev): https://www.instagram.com/glbforge.dev/

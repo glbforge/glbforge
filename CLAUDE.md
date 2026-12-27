@@ -163,6 +163,12 @@ the same registration into another checkout.
   Inspector without re-analysis — a report shape change needs a `SCHEMA` bump
   there or stale IndexedDB rows crash the app on load with no UI left to clear
   them.
+- **The landing page's character runs the companion's gestures.**
+  `site/companion/gestures.js` is a generated copy of
+  `companion/renderer/gestures.js` (`pnpm docs:sync`); edit the latter only.
+  The session lines in `site/index.html` (`data-line`) mirror what
+  `companion/hook.mjs` sends and are kept by hand. The page calls no model:
+  keep its answers scripted and labelled as such.
 - **The information surface is generated or gated, never remembered.**
   `pnpm docs:sync` writes what is derivable and `pnpm docs:check` (CI, after
   the build) fails on the rest. **Generated — never edit by hand:** the

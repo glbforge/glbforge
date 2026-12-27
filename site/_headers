@@ -29,3 +29,6 @@
   Cache-Control: public, max-age=604800
 /og.png
   Cache-Control: public, max-age=604800
+# The landing page's character: fixed, unhashed paths, revalidated with the HTML.
+/companion/*
+  Cache-Control: no-cache
