@@ -10,7 +10,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="manifest" href="/site.webmanifest" />
-  <meta name="theme-color" content="#0b0d14" />
+  <meta name="theme-color" content="#f7f7fc" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="GLBForge" />
   <meta property="og:title" content="gltfpack vs glTF Transform vs GLBForge: same file, measured" />
@@ -21,10 +21,11 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="GLBForge — AI generates 3D models. GLBForge ships them." />
   <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="/fonts.css" />
   <style>
-    :root { --bg:#0b0d14; --panel:#141826; --line:#272c41; --text:#e8eaf0; --dim:#8d93ab; --accent:#7c5cff; }
+    :root { --bg:#f7f7fc; --panel:#fff; --line:#d9d9ea; --text:#1c1a2e; --dim:#56546f; --accent:#4b31b0; }
     * { box-sizing: border-box; margin: 0; }
-    body { background: var(--bg); color: var(--text); font: 16px/1.7 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.7 'M PLUS 1',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; padding: 40px 22px 80px; }
     .wrap { max-width: 860px; margin: 0 auto; }
     .mark { width: 1em; height: 1em; vertical-align: -0.13em; }
     .top { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; color: var(--dim); }
@@ -34,7 +35,7 @@
     p, li { max-width: 76ch; margin: 8px 0; } ul, ol { padding-left: 22px; }
     code { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
     pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 10px 0 16px; overflow-x: auto; }
-    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+    pre code { background: none; border: 0; padding: 0; font: 13px/1.55 'M PLUS 1 Code',ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
     table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; font-size: 14px; display: block; overflow-x: auto; }
     th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
     th { background: var(--panel); color: var(--dim); font-weight: 600; }

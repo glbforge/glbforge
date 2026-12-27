@@ -153,6 +153,15 @@ async function generated(core) {
     else gate(pagePath, 'the published budgets page is not what docs/BUDGETS.md renders to — run `pnpm docs:sync`');
   }
   await guides();
+
+  // 4. The character on the landing page performs the companion's own
+  // gestures, so the page cannot demo a move the product does not make.
+  const gestures = await read('companion/renderer/gestures.js');
+  const served = 'site/companion/gestures.js';
+  if (gestures !== await read(served).catch(() => null)) {
+    if (FIX) { await mkdir(dirname(at(served)), { recursive: true }); await writeFile(at(served), gestures, 'utf8'); written.push(served); }
+    else gate(served, 'is not a copy of companion/renderer/gestures.js — run `pnpm docs:sync`');
+  }
   return { budgets: wanted };
 }
 
