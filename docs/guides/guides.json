@@ -24,6 +24,12 @@
       "title": "gltfpack vs glTF Transform vs GLBForge: same file, measured",
       "description": "One AI-generated model, three optimizers, every output measured for size, triangle count and visual fidelity (SSIM). GLBForge is not the smallest at matched settings; this page shows the numbers and what actually differs.",
       "query": "gltfpack-alternative"
+    },
+    {
+      "slug": "glbforge-mcp-server-claude-code",
+      "title": "Use the GLBForge MCP server with Claude Code, Cursor and other agents",
+      "description": "Add the GLBForge MCP server to Claude Code, Cursor or any MCP client with one command, see which tools it exposes for inspecting, optimizing and exporting 3D models, and what a call returns.",
+      "query": "glbforge-mcp-setup"
     }
   ]
 }

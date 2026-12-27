@@ -224,6 +224,9 @@ Task pages with commands that were run and their real output:
 - gltfpack vs glTF Transform vs GLBForge on one file, measured (GLBForge is
   not the smallest at matched settings; the page says what differs):
   https://glbforge.dev/guides/gltfpack-vs-gltf-transform-vs-glbforge/
+- The MCP server with Claude Code, Cursor or any MCP client (install, the
+  tools it exposes, what a call returns):
+  https://glbforge.dev/guides/glbforge-mcp-server-claude-code/
 
 ## Links
 
