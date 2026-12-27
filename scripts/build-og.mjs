@@ -1,87 +1,52 @@
 // Build the social card (og:image) at site/og.png.
 //
-// The card renders its own subject with the project's rasterizer — the same
-// deterministic software render the pipeline gates on — so the picture people
-// see when the link is shared is a real 150k-triangle asset the site serves,
-// not a mockup.
+// The card is the landing page's character, so it is drawn the way the page
+// draws it: three.js, the skinned `wave` clip, the site's own web font. The
+// project's software rasterizer does not shade like that, so this needs a
+// browser. The script serves scripts/templates/og.html next to site/, prints a
+// URL, waits for one browser to open it, writes the PNG it posts back and exits.
 //
-// One caveat on reproducibility: the text is laid out by the system's font
-// stack, so the committed PNG is the artifact of record. Re-running on a
-// machine with different fonts can shift the type by a hair.
+// The GPU and font rasterizer are the browser's, so the committed PNG is the
+// artifact of record: a rebuild elsewhere can differ by a few pixels.
 //
-//   pnpm build:og
+//   pnpm build:og      # then open the printed URL
 //
-import sharp from 'sharp';
-import { createNodeIO, renderViews } from '../packages/core/dist/index.js';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { dirname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import sharp from 'sharp';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const site = join(root, 'site');
-
 const W = 1200, H = 630;
-const BG = '#0b0d14', PANEL = '#141826', LINE = '#272c41';
-const TEXT = '#e8eaf0', DIM = '#8d93ab', ACCENT = '#7c5cff', ACCENT2 = '#63b3ff';
-const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif";
-const MONO = "'SF Mono', Menlo, monospace";
+const TYPES = { css: 'text/css', html: 'text/html; charset=utf-8', glb: 'model/gltf-binary' };
 
-// The asset the landing page already shows off, from the angle the hero uses.
-const io = await createNodeIO();
-const doc = await io.read(join(site, 'models', 'cat.glb'));
-const [view] = await renderViews(doc, {
-  size: 720,
-  cameras: [{ name: 'og', position: [0.62, 0.30, 0.74], fovDeg: 32 }],
+const server = createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  try {
+    if (req.method === 'POST' && path === '/save') {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      const png = Buffer.from(Buffer.concat(chunks).toString('latin1').split(',')[1], 'base64');
+      const meta = await sharp(png).metadata();
+      if (meta.width !== W || meta.height !== H) throw new Error(`the page drew ${meta.width}x${meta.height}, expected ${W}x${H}`);
+      const info = await sharp(png).flatten({ background: '#aebbff' }).png({ compressionLevel: 9 }).toFile(join(site, 'og.png'));
+      res.end('ok');
+      console.log(`  og.png  ${W}x${H}  ${Math.round(info.size / 1000)} KB`);
+      server.close();
+      server.closeAllConnections();
+      return;
+    }
+    const file = path === '/' ? join(root, 'scripts/templates/og.html') : normalize(join(site, path));
+    if (path !== '/' && !file.startsWith(site + sep)) throw new Error('outside site/');
+    const body = await readFile(file);
+    res.setHeader('content-type', TYPES[file.split('.').pop()] ?? 'application/octet-stream');
+    res.end(body);
+  } catch (e) {
+    res.statusCode = req.method === 'POST' ? 500 : 404;
+    res.end(String(e.message));
+    if (req.method === 'POST') console.error(e.message);
+  }
 });
-
-// The rasterizer paints an opaque ground. Knock it out so the subject sits on
-// the card's own gradient instead of a black square, feathering the near-black
-// band so the silhouette keeps its antialiasing.
-const { data, info } = await sharp(Buffer.from(view.png))
-  .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-for (let i = 0; i < data.length; i += 4) {
-  const lum = (data[i] + data[i + 1] + data[i + 2]) / 3;
-  if (lum < 26) data[i + 3] = 0;
-  else if (lum < 52) data[i + 3] = Math.round(((lum - 26) / 26) * 255);
-}
-const subject = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
-  .resize(508, 508).png().toBuffer();
-
-/** The cube mark, same geometry as site/favicon.svg. */
-const mark = (x, y, s) => `
-  <g transform="translate(${x},${y}) scale(${s / 64})">
-    <polygon points="32,5 55,18.5 32,32 9,18.5" fill="${ACCENT2}"/>
-    <polygon points="55,18.5 55,45.5 32,59 32,32" fill="${ACCENT}"/>
-    <polygon points="9,18.5 32,32 32,59 9,45.5" fill="#4b31b0"/>
-  </g>`;
-
-const card = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
-  <defs>
-    <radialGradient id="glow" cx="50%" cy="42%" r="62%">
-      <stop offset="0%" stop-color="#1b2136"/><stop offset="100%" stop-color="${BG}"/>
-    </radialGradient>
-  </defs>
-  <rect width="${W}" height="${H}" fill="${BG}"/>
-  <ellipse cx="906" cy="315" rx="330" ry="300" fill="url(#glow)"/>
-  ${mark(72, 62, 42)}
-  <text x="126" y="94" font-family="${FONT}" font-size="34" font-weight="700" fill="${TEXT}">GLBForge</text>
-
-  <text x="72" y="248" font-family="${FONT}" font-size="52" font-weight="700" fill="${TEXT}">AI generates 3D models.</text>
-  <text x="72" y="312" font-family="${FONT}" font-size="52" font-weight="700" fill="${ACCENT}">GLBForge ships them.</text>
-
-  <text x="72" y="372" font-family="${FONT}" font-size="21" fill="${DIM}">Inspect, diff, and optimize against a versioned budget.</text>
-
-  <rect x="72" y="410" width="474" height="56" rx="10" fill="${PANEL}" stroke="${LINE}"/>
-  <text x="94" y="446" font-family="${MONO}" font-size="20" fill="${DIM}">$</text>
-  <text x="116" y="446" font-family="${MONO}" font-size="20" fill="${TEXT}">npx glbforge ship model.glb</text>
-
-  <rect x="72" y="506" width="250" height="40" rx="8" fill="none" stroke="${LINE}"/>
-  <text x="90" y="532" font-family="${FONT}" font-size="18" font-weight="700" fill="${ACCENT2}">−94%</text>
-  <text x="152" y="532" font-family="${FONT}" font-size="16" fill="${DIM}">89MB → 5.5MB, in 7s</text>
-</svg>`;
-
-const out = join(site, 'og.png');
-await sharp({ create: { width: W, height: H, channels: 4, background: { r: 11, g: 13, b: 20, alpha: 1 } } })
-  .composite([{ input: Buffer.from(card) }, { input: subject, left: 652, top: 61 }])
-  .png({ compressionLevel: 9 })
-  .toFile(out);
-console.log(`  og.png  ${W}x${H}`);
+server.listen(Number(process.env.PORT || 8874), '127.0.0.1', () => console.log(`open http://localhost:${server.address().port}/ to draw the card`));
