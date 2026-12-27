@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>drawing the share image…</title>
+<!-- The social card, drawn in a browser. Served by scripts/build-og.mjs (pnpm build:og). -->
+<link rel="stylesheet" href="/fonts.css"><body style="margin:0"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+await Promise.all(['850 90px "M PLUS 1"','500 30px "M PLUS 1"','800 30px "M PLUS 1"','500 26px "M PLUS 1 Code"'].map(f=>document.fonts.load(f)));
+const W=1200,H=630,cv=document.createElement('canvas');cv.width=W;cv.height=H;document.body.append(cv);const g=cv.getContext('2d');
+g.fillStyle='#aebbff';g.fillRect(0,0,W,H);
+// character, cropped at the thigh so the face reads at thumbnail size
+const cw=640,r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(2);r.setSize(cw,H);r.toneMapping=THREE.ACESFilmicToneMapping;r.setClearColor(0,0);
+const s=new THREE.Scene();s.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;const k=new THREE.DirectionalLight(0xffffff,1.9);k.position.set(1.5,3,2.5);s.add(k,new THREE.HemisphereLight(0xffffff,0x8f8fb8,.9));
+const l=new GLTFLoader();l.setMeshoptDecoder(MeshoptDecoder);const m=(await l.loadAsync('/models/bear.glb')),o=m.scene,b=new THREE.Box3().setFromObject(o),z=b.getSize(new THREE.Vector3()),a=b.getCenter(new THREE.Vector3()),q=1/z.y;
+o.scale.multiplyScalar(q);o.position.set(-a.x*q,-b.min.y*q,-a.z*q);o.traverse(x=>x.frustumCulled=false);s.add(o);
+const mx=new THREE.AnimationMixer(o);mx.clipAction(m.animations.find(n=>n.name=='wave')).play();mx.setTime(.5);
+const V=.74,mid=.70,c=new THREE.PerspectiveCamera(26,cw/H,.1,50);c.position.set(0,mid+.05,V/2/Math.tan(13*Math.PI/180));c.lookAt(0,mid,0);r.render(s,c);
+g.imageSmoothingQuality='high';g.drawImage(r.domElement,W-cw+20,0,cw,H);
+const ink='#1c1a2e',X=70;g.textBaseline='alphabetic';
+const P=(p,f)=>{g.fillStyle=f;g.beginPath();p.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](X-6+x*.72,54+y*.72));g.fill()};
+P([[32,5],[55,18.5],[32,32],[9,18.5]],'#63b3ff');P([[55,18.5],[55,45.5],[32,59],[32,32]],'#7c5cff');P([[9,18.5],[32,32],[32,59],[9,45.5]],'#4b31b0');
+g.fillStyle=ink;g.font='800 33px "M PLUS 1"';g.fillText('GLBForge',X+48,89);
+g.letterSpacing='-3px';g.font='850 92px "M PLUS 1"';g.fillText('Give your',X-4,248);g.fillText('agent a body.',X-4,342);
+g.letterSpacing='0px';g.font='500 29px "M PLUS 1"';g.fillText('Ship any 3D model. Then let it',X,406);g.fillText('live on your desktop.',X,446);
+g.font='500 25px "M PLUS 1 Code"';const t='npx glbforge companion model.glb',w=g.measureText(t).width;g.beginPath();g.roundRect(X,498,w+48,62,14);g.fill();g.fillStyle='#fff';g.fillText(t,X+24,538);
+await fetch('/save',{method:'POST',body:cv.toDataURL('image/png')});document.title='saved: site/og.png';
+</script>
